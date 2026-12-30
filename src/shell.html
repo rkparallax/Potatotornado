@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Free, open-source, offline OpenWrt network planner and config generator.">
+<title>Potato Tornado Home Network Planner</title>
+<script>try{var t=localStorage.getItem("pt-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;}catch(e){}</script>
+<style>
+/*STYLE*/
+</style>
+</head>
+<body>
+<header class="topbar">
+  <svg class="logo" viewBox="0 0 100 116" width="46" height="54" role="img" aria-label="Potato Tornado logo"><g transform="rotate(-8 50 58)" fill="var(--panel)" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round"><path d="M50 6 L50 112" fill="none" stroke-linecap="round"/><path d="M33 86 L33 92 A16 6.5 0 0 0 65 92 L65 86Z"/><ellipse cx="49" cy="86" rx="16" ry="6.5"/><path d="M39 87.5 A10 3.5 0 0 0 58 86.5" fill="none" stroke-width="1.6"/><path d="M31 70 L31 76 A22 6.5 0 0 0 75 76 L75 70Z"/><ellipse cx="53" cy="70" rx="22" ry="6.5"/><path d="M37 71.5 A16 3.5 0 0 0 68 70.5" fill="none" stroke-width="1.6"/><path d="M19 54 L19 60 A28 6.5 0 0 0 75 60 L75 54Z"/><ellipse cx="47" cy="54" rx="28" ry="6.5"/><path d="M25 55.5 A22 3.5 0 0 0 68 54.5" fill="none" stroke-width="1.6"/><path d="M20 38 L20 44 A34 6.5 0 0 0 88 44 L88 38Z"/><ellipse cx="54" cy="38" rx="34" ry="6.5"/><path d="M26 39.5 A28 3.5 0 0 0 81 38.5" fill="none" stroke-width="1.6"/><path d="M5 22 L5 28 A40 6.5 0 0 0 85 28 L85 22Z"/><ellipse cx="45" cy="22" rx="40" ry="6.5"/><path d="M11 23.5 A34 3.5 0 0 0 78 22.5" fill="none" stroke-width="1.6"/></g></svg>
+  <div class="title">
+    <h1>Potato Tornado Home Network Planner <span class="chip">v0.1.1</span></h1>
+    <p class="tagline">Free, open-source OpenWrt planner and config generator for homelabs and small businesses. Privacy-focused: works offline, with no accounts and no tracking.</p>
+  </div>
+  <div class="tools">
+    <span id="statusPill" class="status ok" role="status">Ready</span>
+    <a class="btn" id="btnGuide" href="#guide">Guide</a>
+    <button id="btnExport" type="button">Export plan</button>
+    <label class="btn" for="fileImport">Import plan</label><input id="fileImport" type="file" accept=".json,application/json" hidden>
+    <button id="btnReset" type="button">Reset</button>
+    <span class="ibslot" data-info-slot="header"></span>
+    <div class="seg" role="group" aria-label="Color theme">
+      <button type="button" data-theme-set="light" aria-pressed="true">Light</button>
+      <button type="button" data-theme-set="dark" aria-pressed="false">Dark</button>
+    </div>
+  </div>
+</header>
+
+<main id="planner">
+  <section class="card" id="secStart"></section>
+  <section class="card" id="secHardware"></section>
+  <section class="card" id="secMap"></section>
+  <section class="card" id="secGeneral"></section>
+  <section class="card" id="secVlans"></section>
+  <section class="card" id="secPorts"></section>
+  <section class="card" id="secLeases"></section>
+  <section class="card" id="secProton"></section>
+  <section class="card" id="secRules"></section>
+  <section class="card" id="secOut">
+    <h2>Checks and outputs <span data-info-slot="checks"></span></h2>
+    <p class="help">Errors stop the scripts from being built. Warnings and notes are worth reading but don't block anything.</p>
+    <ul class="msgs" id="msgs" aria-live="polite"></ul>
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <div id="tabBody"></div>
+  </section>
+</main>
+
+<div id="guide" hidden>
+<!--GUIDE-->
+</div>
+
+<footer class="titleblock">
+  <div><b>PROJECT</b>Potato Tornado Home Network Planner</div>
+  <div><b>REPO</b><span class="mono">Potatotornado</span></div>
+  <div><b>VERSION · LICENSE</b>0.1.1 · GPL-3.0-or-later</div>
+  <div><b>DRAWN BY</b>created by ParallaxPotato</div>
+</footer>
+
+<script id="gen">
+//GEN
+</script>
+<script id="info">
+//INFO
+</script>
+<script id="ui">
+//UI
+</script>
+<script id="map">
+//MAP
+</script>
+</body>
+</html>

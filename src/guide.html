@@ -1,0 +1,339 @@
+<div class="guidebar">
+  <h2 style="font-size:30px">Guide</h2>
+  <button type="button" class="primary" data-act="backToPlanner">← Back to the planner</button>
+</div>
+
+<section class="card" id="guide-contents" tabindex="-1">
+  <h2>Contents</h2>
+  <ol class="toc">
+    <li><a href="#guide-start">What this tool does</a></li>
+    <li><a href="#guide-privacy">Privacy and your secrets</a></li>
+    <li><a href="#guide-workflow">The workflow, start to finish</a></li>
+    <li><a href="#guide-hardware">Hardware: router and models</a></li>
+    <li><a href="#guide-read">Read from device</a></li>
+    <li><a href="#guide-aps">Access points</a></li>
+    <li><a href="#guide-mesh">Mesh: an AP without a cable</a></li>
+    <li><a href="#guide-switches">Switches, managed and unmanaged</a></li>
+    <li><a href="#guide-map">The network map</a></li>
+    <li><a href="#guide-export">Exporting the map (PNG, SVG, DXF)</a></li>
+    <li><a href="#guide-general">General settings</a></li>
+    <li><a href="#guide-addresses">How addresses are numbered</a></li>
+    <li><a href="#guide-vlans">VLANs and Wi-Fi</a></li>
+    <li><a href="#guide-dns">DNS and Pi-hole</a></li>
+    <li><a href="#guide-channels">Wi-Fi channels and widths</a></li>
+    <li><a href="#guide-roaming">Fast roaming</a></li>
+    <li><a href="#guide-ports">Router ports: access and trunk</a></li>
+    <li><a href="#guide-leases">DHCP reservations</a></li>
+    <li><a href="#guide-vpn">VPN at the router</a></li>
+    <li><a href="#guide-rules">Extra allow rules</a></li>
+    <li><a href="#guide-outputs">Checks, scripts and dry runs</a></li>
+    <li><a href="#guide-runbook">The runbook</a></li>
+    <li><a href="#guide-cutover">Cutover day and bench mode</a></li>
+    <li><a href="#guide-saving">Saving your plan</a></li>
+    <li><a href="#guide-troubleshooting">Troubleshooting</a></li>
+    <li><a href="#guide-contribute">Tested devices and contributing</a></li>
+    <li><a href="#guide-glossary">Glossary</a></li>
+  </ol>
+</section>
+
+<section class="card" id="guide-start" tabindex="-1">
+  <h2>What this tool does</h2>
+  <p>Potato Tornado plans a home or small-office network that runs on <a href="https://openwrt.org" target="_blank" rel="noopener noreferrer">OpenWrt</a>, then writes the setup for you. You describe the network: which router, which access points and switches, which separate networks (VLANs) you want, which devices get fixed addresses. The planner checks the plan and builds:</p>
+  <ul>
+    <li>one setup script for the router, and one for each access point or OpenWrt switch,</li>
+    <li>a VLAN table for each managed switch that's set up in its own web page,</li>
+    <li>a runbook: the steps in order, written for your plan,</li>
+    <li>an address plan, a CSV of every address, and a map you can export.</li>
+  </ul>
+  <p>It replaces the vendor controller app many mesh and business systems need, without writing any code yourself. The scripts are plain OpenWrt <code>uci</code> commands, so you can read every line before you run it.</p>
+  <h3>What you need</h3>
+  <ul>
+    <li>A router and access points that run OpenWrt 25.12 (see <a href="#guide-contribute">tested devices</a>).</li>
+    <li>A computer with SSH. Windows 10 and 11, macOS and Linux all have <code>ssh</code> and <code>scp</code> built in.</li>
+    <li>About an hour on a bench next to your current network, and a quiet time for the switch-over.</li>
+  </ul>
+</section>
+
+<section class="card" id="guide-privacy" tabindex="-1">
+  <h2>Privacy and your secrets</h2>
+  <p>The planner is one HTML file. It works with no internet connection, has no accounts and no tracking, and never sends your plan anywhere. The only thing it stores in your browser is whether you chose Light or Dark.</p>
+  <p>Your plan does contain secrets: every Wi-Fi password, the mesh password and any VPN private key. Those end up in the exported plan file and in the scripts. So:</p>
+  <ul>
+    <li>Keep the plan file and the scripts in a password manager or an encrypted folder.</li>
+    <li>Delete them from Downloads and from any folder that syncs to a cloud or a NAS when you're done.</li>
+    <li>Don't paste a dry run, <code>uci show</code> output or a script into a chat, a forum or a support ticket: they contain the keys. If you need help, describe the problem or paste only the error line.</li>
+  </ul>
+  <p>Potato Tornado is free and open source under the GPL-3.0-or-later license. You can read, change and share the code; changed versions must stay under the same license.</p>
+</section>
+
+<section class="card" id="guide-workflow" tabindex="-1">
+  <h2>The workflow, start to finish</h2>
+  <ol>
+    <li><b>Hardware.</b> Pick your router and APs, or read them from the devices. Add any switches.</li>
+    <li><b>Map.</b> Check that everything is plugged in where you expect. Add devices that need fixed addresses.</li>
+    <li><b>General, VLANs, ports.</b> Name things, choose your networks and what each router port carries.</li>
+    <li><b>Checks.</b> Fix every error at the bottom of the page. Read the warnings.</li>
+    <li><b>Download.</b> Save the runbook and each script. Export the plan file so you can change it later.</li>
+    <li><b>Dry run, then apply.</b> Follow the runbook. Every script has a <code>--dry-run</code> mode that shows the changes without making them.</li>
+    <li><b>Change it later</b> by editing the plan, downloading the scripts again and re-running them. Running a script again rebuilds the same config, so you never need to edit settings by hand.</li>
+  </ol>
+</section>
+
+<section class="card" id="guide-hardware" tabindex="-1">
+  <h2>Hardware: router and models</h2>
+  <p>Each device can be set three ways:</p>
+  <ul>
+    <li><b>A preset</b>: a model in the list. Presets marked <i>tested</i> have been run with these scripts on real hardware.</li>
+    <li><b>Read from device</b>: run one command on the device and paste the result. The planner takes the real board name and port names from it. See <a href="#guide-read">Read from device</a>.</li>
+    <li><b>Custom</b>: type the port names yourself, separated by spaces. Use the names OpenWrt shows under Network &gt; Interfaces &gt; Devices, or in <code>/etc/board.json</code>.</li>
+  </ul>
+  <p>The router's ports fill the <a href="#guide-ports">Router ports</a> table. The WAN port, the one that goes to your modem, is never used as a LAN port.</p>
+  <p>Whichever way you choose, every script checks that the device's real ports match the plan before it changes anything, and stops with a plain message if they don't.</p>
+</section>
+
+<section class="card" id="guide-read" tabindex="-1">
+  <h2>Read from device</h2>
+  <p>Instead of picking a model, you can let the device describe itself:</p>
+  <ol>
+    <li>Connect a computer to the device. Freshly flashed OpenWrt is at <code>192.168.1.1</code>.</li>
+    <li>Run this command. It only reads; nothing on the device changes:
+      <pre>ssh root@192.168.1.1 "ubus call system board; cat /etc/board.json"</pre></li>
+    <li>Paste everything it prints into the box and press <b>Read it</b>, then <b>Use these ports</b>.</li>
+  </ol>
+  <p>The planner reads the text on your computer. Nothing is uploaded. The output has no passwords in it, but it does show your device's model, so treat it like any other detail about your home.</p>
+</section>
+
+<section class="card" id="guide-aps" tabindex="-1">
+  <h2>Access points</h2>
+  <p>Add as many APs as you need with <b>+ Add access point</b>, or from the map. Each one gets:</p>
+  <ul>
+    <li>a fixed address on the management VLAN (<b>Host number</b>: the last number of the address). Keep it outside that VLAN's DHCP pool,</li>
+    <li>its own setup script, which turns it into a "dumb AP": the router still does DHCP, DNS and the firewall,</li>
+    <li>every Wi-Fi network from the VLANs section, on its own channels.</li>
+  </ul>
+  <p>A wired AP needs a <b>trunk</b>: a port that carries every network. Set <b>Plugged into</b> so the checks can confirm that port is a trunk with the management VLAN untagged. Tick <b>Mgmt tagged</b> only if the port feeding it sends some other VLAN untagged.</p>
+  <p>Turned-off APs stay in the plan but get no script.</p>
+</section>
+
+<section class="card" id="guide-mesh" tabindex="-1">
+  <h2>Mesh: an AP without a cable</h2>
+  <p>If an AP can't be cabled yet, set its <b>Uplink</b> to Mesh. It links to the router over 5 GHz Wi-Fi instead. Limits worth knowing:</p>
+  <ul>
+    <li>A wireless mesh link can't carry VLAN tags, so a meshed AP serves <b>one</b> network (<b>Mesh carries</b>). The router's own Wi-Fi covers the others.</li>
+    <li>The AP shares the router's 5 GHz channel, and the router's Wi-Fi must be on.</li>
+    <li>Encrypted mesh needs the full <code>wpad</code> package, which the AP can only download while cabled. The runbook has a <code>-prep-wired</code> script for that first step.</li>
+  </ul>
+  <p>Best spot for a meshed AP: about halfway between the router and the dead zone, not inside the dead zone. When the cable is in, switch the uplink to Wired and re-run both scripts.</p>
+</section>
+
+<section class="card" id="guide-switches" tabindex="-1">
+  <h2>Switches, managed and unmanaged</h2>
+  <p><b>Managed switches</b> can put each port on its own network:</p>
+  <ul>
+    <li><b>Managed (its own web page)</b>: most TP-Link, Netgear and similar switches. You get a <code>-vlan-table.txt</code> with the management address, a VLAN membership table (U = untagged, T = tagged), and the PVID for each port, to type into the switch's VLAN page.</li>
+    <li><b>Managed (runs OpenWrt)</b>: you get a setup script, like an AP's, with Wi-Fi turned off. Not yet tested on hardware: read its dry run.</li>
+  </ul>
+  <p>Give each managed switch an <b>Uplink port</b>, the one that cables back towards the router. It must be a trunk with the same untagged VLAN as the port it plugs into.</p>
+  <p><b>Unmanaged switches</b> need no setup and can't give ports different networks. Every device on one lands on whatever the port feeding it sends untagged. If that port is a trunk, the tagged networks pass through too, so an AP behind an unmanaged switch still works, but nothing on that switch is separated from anything else. Feed an unmanaged switch from an access port if only ordinary devices plug into it.</p>
+</section>
+
+<section class="card" id="guide-map" tabindex="-1">
+  <h2>The network map</h2>
+  <p>The map is drawn from your plan: modem, router, every switch, AP and device that has a <b>Plugged into</b> setting. Each line is labelled with the port it uses and what it carries:</p>
+  <ul>
+    <li>a thick ink line is a trunk (every network),</li>
+    <li>a coloured line is one network; the colours match the VLANs section,</li>
+    <li>a dashed grey line is a mesh link, or a link whose network isn't known yet,</li>
+    <li>a dashed red line goes to a port set to Unused.</li>
+  </ul>
+  <p>Drag boxes to tidy the drawing, or focus a box and use the arrow keys (hold Shift for bigger steps). Positions are saved in the plan file. <b>Tidy layout</b> puts everything back.</p>
+  <h3>Adding from the map</h3>
+  <p><b>+ Add switch or device</b> opens a panel. Choose what you're adding, a name, where it plugs in and, for devices and unmanaged switches, which network. The panel tells you what will change: an AP or managed switch sets its port to a trunk; a device or unmanaged switch sets its port to the network you chose. Everything you add also appears in Hardware or in DHCP reservations.</p>
+</section>
+
+<section class="card" id="guide-export" tabindex="-1">
+  <h2>Exporting the map</h2>
+  <ul>
+    <li><b>PNG</b>: a picture at twice screen resolution, for sharing.</li>
+    <li><b>SVG</b>: a vector drawing with exact coordinates. Opens in browsers, Inkscape, Illustrator and most drawing programs.</li>
+    <li><b>DXF for CAD</b>: lines and text for CAD programs, as DXF R12, which nearly every CAD program imports. Units are inches, 1 inch for every 100 map pixels, with up pointing up. Layers: <code>PT_BOXES</code>, <code>PT_LINKS_TRUNK</code>, <code>PT_LINKS_ACCESS</code>, <code>PT_LINKS_MESH</code>, <code>PT_LINKS_OTHER</code> and <code>PT_LABELS</code>.</li>
+  </ul>
+  <p>Exports use the colours of the theme you're in. Switch to Light first for a white background.</p>
+</section>
+
+<section class="card" id="guide-general" tabindex="-1">
+  <h2>General settings</h2>
+  <dl>
+    <dt>Router hostname and local domain</dt><dd>Devices get names like <code>nas.home.arpa</code>. <code>home.arpa</code> is reserved for home networks.</dd>
+    <dt>Wi-Fi country and time zone</dt><dd>The country sets legal channels and power. Copy the time zone rule from the router's System page, or the OpenWrt time zone list.</dd>
+    <dt>Router admin also allowed from</dt><dd>Single addresses on other VLANs that may open the router's settings, such as a server you use to reach home remotely.</dd>
+    <dt>AP management VLAN</dt><dd>Where APs and managed switches keep their own addresses.</dd>
+    <dt>Bench mode, IPv6, NTP</dt><dd>See <a href="#guide-cutover">Cutover day</a>. IPv6 off keeps filtering simple. NTP lets every device set its clock from the router.</dd>
+  </dl>
+</section>
+
+<section class="card" id="guide-addresses" tabindex="-1">
+  <h2>How addresses are numbered</h2>
+  <p>Every address is <code>prefix.VLAN.host</code>. With prefix <code>10.10</code>, VLAN 20's devices are <code>10.10.20.x</code>, and the router is always <code>.1</code>. So you can tell a device's network from its address at a glance.</p>
+  <ul>
+    <li>Pick a prefix that won't clash with places you connect from. Avoid <code>192.168.x</code> and <code>10.0</code>, which hotels, offices and VPNs use.</li>
+    <li>The DHCP pool (default .150–.230) is handed out automatically. Fixed addresses (APs, switches, reservations) go outside it.</li>
+    <li>Write VLAN 5 as <code>10.10.5.x</code>, not <code>10.10.05.x</code>: some tools read a leading zero as octal.</li>
+  </ul>
+</section>
+
+<section class="card" id="guide-vlans" tabindex="-1">
+  <h2>VLANs and Wi-Fi</h2>
+  <p>A VLAN is a separate network sharing the same cables and APs. Each gets its own addresses and firewall zone. The defaults are a good start:</p>
+  <ul>
+    <li><b>mgmt</b> for the network gear, <b>servers</b> for wired servers,</li>
+    <li><b>lan</b>, your primary network. One VLAN must be called <code>lan</code>,</li>
+    <li><b>iot</b> for smart TVs and gadgets, <b>guest</b> for visitors, <b>cams</b> for cameras with no internet.</li>
+  </ul>
+  <p><b>Can reach</b> controls which networks may start connections to which. Replies always get back; the other side can't start a connection unless it's ticked too. So your own network can reach the printer on IoT, but IoT can't reach your laptop.</p>
+  <p>Give a VLAN an SSID to broadcast it. WPA2/WPA3 transition suits phones and laptops; use WPA2 only for IoT devices that can't join WPA3. Client isolation stops devices on that Wi-Fi seeing each other, which also breaks casting, so it's off by default.</p>
+</section>
+
+<section class="card" id="guide-dns" tabindex="-1">
+  <h2>DNS and Pi-hole</h2>
+  <p>VLANs set to <b>Pi-holes</b> hand out your Pi-hole addresses as their DNS servers, and the firewall lets them reach the Pi-holes even when they can't reach that VLAN otherwise.</p>
+  <ul>
+    <li><b>Block outside DNS</b> stops devices that hard-code their own DNS from going around the Pi-hole on ports 53 and 853.</li>
+    <li><b>Pi-holes may ask the router</b> lets the Pi-holes look up local names, so their logs show names instead of addresses. Set conditional forwarding in Pi-hole to the router, as the runbook says.</li>
+    <li>In Pi-hole, set Interface settings to <b>Permit all origins</b>. Otherwise it answers only its own subnet, and every other VLAN gets no DNS. The router's firewall decides who can reach it.</li>
+  </ul>
+  <p>No Pi-hole? Set each VLAN's DNS to Router default.</p>
+</section>
+
+<section class="card" id="guide-channels" tabindex="-1">
+  <h2>Wi-Fi channels and widths</h2>
+  <ul>
+    <li>On 2.4 GHz, use only channels 1, 6 and 11. The others overlap their neighbours. Give nearby APs different ones.</li>
+    <li>On 5 GHz, give nearby APs different channels too. Channels 52–144 are DFS (radar) channels: they work, but the AP listens for about a minute before using one and may hop if it hears radar.</li>
+    <li>Widths: 20 MHz on 2.4 GHz, 80 MHz on 5 GHz suits most homes. Wider is faster but more likely to clash with neighbours.</li>
+    <li>After setup, turn transmit power down to medium so phones roam to the nearest AP instead of clinging to a far one.</li>
+  </ul>
+</section>
+
+<section class="card" id="guide-roaming" tabindex="-1">
+  <h2>Fast roaming</h2>
+  <p>802.11r, k and v help phones move between APs without dropping calls. All APs share one <b>mobility domain</b>, a 4-digit hex ID. Some old IoT devices dislike 802.11r, so it's off on the IoT network by default. 802.11k and v need the full <code>wpad</code> package, which the scripts install when the device has internet.</p>
+</section>
+
+<section class="card" id="guide-ports" tabindex="-1">
+  <h2>Router ports: access and trunk</h2>
+  <ul>
+    <li><b>Access</b>: one network, untagged. For a PC, a server, a printer or an unmanaged switch.</li>
+    <li><b>Trunk</b>: one network untagged plus every other network tagged. For APs and managed switches. For a trunk to an AP, make the untagged VLAN the management VLAN.</li>
+    <li><b>Unused</b>: off.</li>
+  </ul>
+  <p>Before you run the router script, check that the port your PC will plug into afterwards is an access port on a VLAN that can open router admin. Otherwise you'd lock yourself out. The checks catch this too.</p>
+  <p>The <b>Plugged in</b> column shows what the plan says is cabled to each port.</p>
+</section>
+
+<section class="card" id="guide-leases" tabindex="-1">
+  <h2>DHCP reservations</h2>
+  <p>A reservation gives a device the same address every time, matched by its MAC (hardware) address. The device doesn't need to be connected yet. Rows without a MAC are skipped until you add one.</p>
+  <ul>
+    <li>Find MACs in your current router's device list, with <code>ip link</code> on Linux, or <code>getmac /v</code> on Windows. Use the MAC of the port that will connect: a server's wired port, not its Wi-Fi.</li>
+    <li>If a device has an address typed into it, switch it to automatic (DHCP), or type in the address shown here.</li>
+    <li>Set <b>Plugged into</b> to draw it on the map and to check that its port puts it on the right VLAN.</li>
+  </ul>
+</section>
+
+<section class="card" id="guide-vpn" tabindex="-1">
+  <h2>VPN at the router</h2>
+  <p>Any WireGuard VPN provider works. Paste the whole configuration file and set chosen VLANs' Internet to <b>Through VPN</b>. Those VLANs then have a kill switch: if the tunnel drops, they get no internet rather than leaking out directly. Local traffic between your VLANs never goes through the tunnel.</p>
+  <p>For Proton VPN: account.protonvpn.com &gt; Downloads &gt; WireGuard configuration, Platform <b>Router</b>, NetShield off (the Pi-holes filter instead). It uses one of your device slots.</p>
+  <p><b>Devices that skip the VPN</b> lists single addresses that go out directly, for apps that refuse to work over a VPN.</p>
+</section>
+
+<section class="card" id="guide-rules" tabindex="-1">
+  <h2>Extra allow rules</h2>
+  <p>Use these for small, specific holes, for example letting a server on <code>servers</code> reach one camera's web page on <code>cams</code>. Leave the destination IP blank for the whole VLAN, and the port blank for every port. Prefer the narrowest rule that works.</p>
+</section>
+
+<section class="card" id="guide-outputs" tabindex="-1">
+  <h2>Checks, scripts and dry runs</h2>
+  <p>The checks run as you type. <b>Errors</b> stop the scripts being built, because the result wouldn't work or would lock you out. <b>Warnings</b> work but probably aren't what you want. <b>Notes</b> are for information.</p>
+  <p>Every script:</p>
+  <ul>
+    <li>checks the board and every port first, and stops with a message if anything doesn't match,</li>
+    <li>saves a backup of the current settings to <code>/tmp/before-netplan.tar.gz</code>,</li>
+    <li>with <code>--dry-run</code>, writes the changes it would make to <code>/tmp/netplan-dryrun.txt</code> and applies nothing,</li>
+    <li>keeps going if your SSH session drops (for example when it restarts the Wi-Fi you're connected through), and logs progress to <code>/tmp/netplan-setup.log</code>,</li>
+    <li>reboots when it's done.</li>
+  </ul>
+  <p>Read scripts in a browser or a code editor, never by opening and saving them in Notepad: Windows line endings break them. Copy them with <code>scp -O</code>, because OpenWrt has no SFTP server.</p>
+</section>
+
+<section class="card" id="guide-runbook" tabindex="-1">
+  <h2>The runbook</h2>
+  <p>The runbook is written for your plan, in order: router on the bench, each AP (flashing and scripts), each switch, then cutover day and checks. Download it and keep it open while you work. If you change the plan, download it again: steps and addresses follow the plan.</p>
+</section>
+
+<section class="card" id="guide-cutover" tabindex="-1">
+  <h2>Cutover day and bench mode</h2>
+  <p>You set everything up on a bench next to the old network first. <b>Bench mode</b> hands out the router as everyone's DNS during that time, because the Pi-holes are still on their old addresses.</p>
+  <p>On cutover day, in this order:</p>
+  <ol>
+    <li>Prepare the Pi-holes (Permit all origins, conditional forwarding) and screenshot your old router's port forwards.</li>
+    <li>Swap: new router's WAN to the modem. If your ISP box is a modem and router in one, turn on its bridge mode.</li>
+    <li>Move servers and Pi-holes to their new ports and check each Pi-hole answers on its new address.</li>
+    <li>Only then turn Bench mode off, download the scripts again and re-run them: APs first, then the router.</li>
+  </ol>
+  <p>Turning bench mode off before the Pi-holes are on the new network leaves every device without DNS.</p>
+</section>
+
+<section class="card" id="guide-saving" tabindex="-1">
+  <h2>Saving your plan</h2>
+  <ul>
+    <li><b>Export plan</b> saves everything to <code>potato-tornado-plan.json</code>. It contains your passwords and keys: store it encrypted.</li>
+    <li><b>Import plan</b> loads it back. Plans from the earlier "Your Home Network Planner F-A" load too.</li>
+    <li>The page doesn't save your plan on its own, and saving the page with Ctrl+S doesn't save it either. If you close the tab, the browser asks first.</li>
+    <li><b>Reset</b> starts over from the defaults, with new random Wi-Fi passwords.</li>
+    <li>The Light/Dark choice is the only thing remembered in your browser.</li>
+  </ul>
+</section>
+
+<section class="card" id="guide-troubleshooting" tabindex="-1">
+  <h2>Troubleshooting</h2>
+  <dl>
+    <dt>Locked out of the router after the script</dt><dd>Plug into the access port the runbook named and renew your address. Still stuck: power-cycle and press reset a few times while the LED blinks during boot (failsafe at 192.168.1.1), or hold reset about 10 seconds for a factory reset.</dd>
+    <dt>"apk update failed"</dt><dd>The router's WAN port needs a working internet connection while the script installs packages.</dd>
+    <dt>SSH warns the host key changed</dt><dd>Normal after flashing. Clear the old key with <code>ssh-keygen -R 192.168.1.1</code>.</dd>
+    <dt>Zyxel upload fails with "errno -25000"</dt><dd>Rename the firmware file to something short, such as <code>openwrt.bin</code>. The upload page never finishes; give it 10 minutes.</dd>
+    <dt>"port … not found"</dt><dd>The device's real port names differ from the plan. Use <a href="#guide-read">Read from device</a>.</dd>
+    <dt>A device gets an address from the wrong network</dt><dd>Check which port it's on and what that port carries. The checks warn when a reservation and its port disagree.</dd>
+    <dt>A script stopped halfway</dt><dd>Nothing is committed until the end, so the device keeps its old settings. Read <code>/tmp/netplan-setup.log</code>, fix the plan and run it again.</dd>
+  </dl>
+</section>
+
+<section class="card" id="guide-contribute" tabindex="-1">
+  <h2>Tested devices and contributing</h2>
+  <p>Tested on hardware so far:</p>
+  <ul>
+    <li>GL.iNet Flint 2 (GL-MT6000), router</li>
+    <li>Zyxel NWA50AX Pro, access point, wired and mesh</li>
+  </ul>
+  <p>Other devices work in principle through Read from device or Custom, and show as <i>Not yet tested</i> until someone reports a run. If you've used the planner on another model, open an issue on the project's GitHub page with the model, the OpenWrt version and the output of <code>ubus call system board; cat /etc/board.json</code> (no passwords in it). Never attach a script or a plan file: they contain your keys.</p>
+  <p>Potato Tornado is free and open source under GPL-3.0-or-later. Fixes and new presets are welcome as pull requests.</p>
+</section>
+
+<section class="card" id="guide-glossary" tabindex="-1">
+  <h2>Glossary</h2>
+  <dl>
+    <dt>Access port</dt><dd>A port that carries one network, untagged.</dd>
+    <dt>DHCP</dt><dd>How devices get an address automatically. A reservation fixes one device's address.</dd>
+    <dt>DFS</dt><dd>5 GHz channels shared with radar. Usable, with a short wait at start-up.</dd>
+    <dt>Mesh</dt><dd>A wireless link between the router and an AP that has no cable. Carries one network.</dd>
+    <dt>OpenWrt</dt><dd>Free, open-source firmware for routers and access points.</dd>
+    <dt>PVID</dt><dd>On a managed switch, the VLAN a port gives untagged traffic.</dd>
+    <dt>SSID</dt><dd>A Wi-Fi network's name.</dd>
+    <dt>Tagged / untagged</dt><dd>Tagged traffic carries a VLAN number so several networks can share one cable. Untagged traffic has none, so ordinary devices understand it.</dd>
+    <dt>Trunk</dt><dd>A port that carries one network untagged and the others tagged.</dd>
+    <dt>uci</dt><dd>OpenWrt's command-line settings tool. The scripts are lists of uci commands.</dd>
+    <dt>VLAN</dt><dd>A separate network that shares cables and APs with others.</dd>
+  </dl>
+  <p style="margin-top:16px"><button type="button" class="primary" data-act="backToPlanner">← Back to the planner</button></p>
+</section>
