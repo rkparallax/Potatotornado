@@ -1,0 +1,45 @@
+name: Bug report
+description: Something in the planner or its scripts didn't work as expected.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Please don't paste** a plan file, a whole script, `uci show` output, a dry run, Wi-Fi names (SSIDs), passwords, keys, MAC or IP addresses, or screenshots that show them. Describe the problem in words and paste only the error line.
+  - type: input
+    id: version
+    attributes:
+      label: Planner version
+      description: Shown next to the title, for example 0.2.0.
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: error
+    attributes:
+      label: Error message
+      description: Just the error line, with any addresses or names replaced by placeholders.
+      render: text
+  - type: input
+    id: hardware
+    attributes:
+      label: Hardware and OpenWrt version
+      placeholder: e.g. GL.iNet Flint 2, OpenWrt 25.12.6
+  - type: input
+    id: browser
+    attributes:
+      label: Browser (for problems with the page itself)
+      placeholder: e.g. Firefox 140 on Windows 11
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: I haven't included passwords, keys, Wi-Fi names, MAC addresses or IP addresses.
+          required: true

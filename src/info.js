@@ -5,7 +5,8 @@ const INFO = {
   header: { t: "Saving and themes", g: "saving", b: "Export plan saves everything to a file you keep. Import plan loads it back. Nothing is stored in the browser except your Light/Dark choice." },
   start: { t: "How this tool works", g: "start", b: "Fill in the plan from top to bottom. The checks at the bottom catch mistakes, then you download one script per device plus a runbook with the steps in order." },
   hardware: { t: "Hardware", g: "hardware", b: "Tell the planner what each device is. Pick a tested model, read the ports straight from the device, or type them in yourself." },
-  map: { t: "Network map", g: "map", b: "A drawing of the plan: what plugs into what, on which port, carrying which networks. Drag boxes to tidy it. Add switches and devices here too." },
+  map: { t: "Network map", g: "map", b: "A drawing of the plan: what plugs into what, on which port, carrying which networks. Click anything to edit it, drag boxes to arrange them, and connect boxes by dragging the round handle." },
+  undo: { t: "Undo and redo", g: "undo", b: "Steps back through your last 50 changes anywhere in the plan, map included (Ctrl+Z, Ctrl+Shift+Z). Zoom, selection and theme aren't changes, so they're skipped." },
   general: { t: "General settings", g: "general", b: "Settings that apply to the whole network: names, address prefix, DNS, time and the router's own Wi-Fi." },
   vlans: { t: "VLANs and Wi-Fi", g: "vlans", b: "Each VLAN is a separate network with its own addresses and firewall zone. Give one a Wi-Fi name (SSID) to broadcast it." },
   ports: { t: "Router ports", g: "ports", b: "What each of the router's LAN ports carries: one network (access), all of them (trunk), or nothing (unused)." },
@@ -32,7 +33,8 @@ const INFO = {
   apMgmtTagged: { t: "Mgmt tagged", g: "aps", b: "Tick this only when the port feeding the AP sends a different VLAN untagged, so the AP must find management as a tagged VLAN." },
   apCh: { t: "Channels", g: "channels", b: "Give neighbouring radios different channels. On 2.4 GHz use only 1, 6 or 11. 5 GHz channels 52–144 are DFS (radar) channels: fine, with a short wait at start-up." },
   apOn: { t: "On", g: "aps", b: "Turned-off APs stay in the plan but get no script." },
-  link: { t: "Plugged into", g: "map", b: "Which device and port the cable goes to. The map draws it, and the checks make sure that port carries the right networks." },
+  link: { t: "Plugged into", g: "map", b: "Which device and port the cable goes to, or Wi-Fi for wireless devices. The map draws it, and the checks make sure that port carries the right networks." },
+  cableNote: { t: "Cable note", g: "map", b: "A short label for this cable, such as \"Cat6, wall jack 3\". It shows on the map and in exports, and never goes into scripts." },
 
   // switches
   switches: { t: "Switches", g: "switches", b: "Managed switches can put each port on its own network. Unmanaged switches can't: everything on them shares whatever the port feeding them carries." },
@@ -107,9 +109,20 @@ const INFO = {
   ruleProto: { t: "Protocol", g: "rules", b: "TCP for most services, UDP for things like game servers and some streaming, or both." },
 
   // map
-  mapAdd: { t: "Add to map", g: "map", b: "Adds a switch, AP or device to the plan and cables it to the port you pick. The Hardware and reservations sections update to match." },
+  mapAdd: { t: "Add to map", g: "map", b: "Adds a switch, AP, reserved device, visual-only device or note box. Switches, APs and devices also appear in their sections, cabled to the port you pick." },
+  wheelZoom: { t: "Scroll wheel zooms map", g: "map", b: "Off: Ctrl+scroll zooms and plain scrolling moves the page. On: plain scrolling over the map zooms it. Remembered in this browser." },
+  drawMode: { t: "What connecting draws", g: "map", b: "Network cable: a real connection, checked and used by the scripts. Planned line: a dashed note-to-self, such as a future cable run, ignored by scripts and checks." },
+  connect: { t: "Connect", g: "map", b: "Select two boxes (Shift+click the second), then press Connect. Or drag the round handle on a selected box onto another box." },
+  plannedLine: { t: "Planned line", g: "planned", b: "A dashed line for things that aren't real yet. It can join any two boxes, take bends and a label, and appears in exports on its own layer." },
+  noteBox: { t: "Note box", g: "planned", b: "A text box for the map, such as \"Future switch\", with an optional icon. Join it to other boxes with planned lines. Tick the box to list it under Other devices too." },
   mapExport: { t: "Export the map", g: "export", b: "PNG is a picture. SVG and DXF keep exact coordinates, with boxes, lines and labels on separate layers, for CAD or any drawing program." },
   mapTidy: { t: "Tidy layout", g: "map", b: "Puts every box back in its automatic position. Boxes you dragged forget where you put them." },
+
+  // other devices + report
+  others: { t: "Other devices", g: "others", b: "PCs, phones, TVs and the like, drawn on the map for reference. They don't get a reserved address and never go into the scripts. Off by default." },
+  otherType: { t: "Device type", g: "others", b: "Sets the icon on the map. Choose Other to type your own type name." },
+  reserveOther: { t: "Reserve", g: "others", b: "Moves this device to DHCP reservations so it gets a fixed address. Add its MAC there." },
+  report: { t: "Report a tested device", g: "report", b: "Builds a message for the project's GitHub page from hardware facts only (model, board, OpenWrt version, ports, what worked). You see it all before anything leaves the page." },
 
   // outputs
   addressPlan: { t: "Address plan", g: "outputs", b: "Every network, pool and fixed address in one table, plus a CSV for bookmarks and your password manager." },

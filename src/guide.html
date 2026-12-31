@@ -15,6 +15,7 @@
     <li><a href="#guide-mesh">Mesh: an AP without a cable</a></li>
     <li><a href="#guide-switches">Switches, managed and unmanaged</a></li>
     <li><a href="#guide-map">The network map</a></li>
+    <li><a href="#guide-planned">Planned lines and note boxes</a></li>
     <li><a href="#guide-export">Exporting the map (PNG, SVG, DXF)</a></li>
     <li><a href="#guide-general">General settings</a></li>
     <li><a href="#guide-addresses">How addresses are numbered</a></li>
@@ -24,14 +25,17 @@
     <li><a href="#guide-roaming">Fast roaming</a></li>
     <li><a href="#guide-ports">Router ports: access and trunk</a></li>
     <li><a href="#guide-leases">DHCP reservations</a></li>
+    <li><a href="#guide-others">Other devices</a></li>
     <li><a href="#guide-vpn">VPN at the router</a></li>
     <li><a href="#guide-rules">Extra allow rules</a></li>
     <li><a href="#guide-outputs">Checks, scripts and dry runs</a></li>
     <li><a href="#guide-runbook">The runbook</a></li>
     <li><a href="#guide-cutover">Cutover day and bench mode</a></li>
     <li><a href="#guide-saving">Saving your plan</a></li>
+    <li><a href="#guide-undo">Undo and redo</a></li>
     <li><a href="#guide-troubleshooting">Troubleshooting</a></li>
     <li><a href="#guide-contribute">Tested devices and contributing</a></li>
+    <li><a href="#guide-report">Reporting a tested device or a problem</a></li>
     <li><a href="#guide-glossary">Glossary</a></li>
   </ol>
 </section>
@@ -143,12 +147,44 @@
   <ul>
     <li>a thick ink line is a trunk (every network),</li>
     <li>a coloured line is one network; the colours match the VLANs section,</li>
-    <li>a dashed grey line is a mesh link, or a link whose network isn't known yet,</li>
-    <li>a dashed red line goes to a port set to Unused.</li>
+    <li>a dotted line is Wi-Fi, a dashed grey line is a mesh link or a link whose network isn't known yet,</li>
+    <li>a dashed red line goes to a port set to Unused, and a dashed blue line is a <a href="#guide-planned">planned line</a>.</li>
   </ul>
-  <p>Drag boxes to tidy the drawing, or focus a box and use the arrow keys (hold Shift for bigger steps). Positions are saved in the plan file. <b>Tidy layout</b> puts everything back.</p>
+  <h3>Moving around</h3>
+  <ul>
+    <li>Drag empty space to pan. On a touch screen, drag with one finger and pinch to zoom.</li>
+    <li>Zoom with <b>+</b>, <b>−</b> and <b>Fit</b>, the + and − keys, or Ctrl+scroll. Tick <b>Scroll wheel zooms map</b> to zoom with plain scrolling instead; the page remembers that choice.</li>
+    <li>Drag the map's bottom edge to make it taller.</li>
+  </ul>
+  <h3>Selecting and editing</h3>
+  <ul>
+    <li>Click a box or a line to select it. Its settings open in the panel on the right: the same settings as in Hardware, DHCP reservations or Other devices, so a change in one place shows in the other.</li>
+    <li>Shift+click to select more than one. Press Delete to delete what's selected, Escape to clear the selection.</li>
+    <li>Drag boxes to arrange them, or focus a box and use the arrow keys (hold Shift for bigger steps). Positions are saved in the plan file. <b>Tidy layout</b> puts everything back and straightens every line.</li>
+    <li>Keyboard: Tab to a box and press Enter to select it.</li>
+  </ul>
+  <h3>Connecting</h3>
+  <ul>
+    <li>Select a box, then drag the <b>round handle</b> on its right edge onto another box. Or select two boxes and press <b>Connect</b>.</li>
+    <li>The planner works out which end is upstream: the router or a switch is the end things plug into. Connecting a device to an access point, or to the Wi-Fi cloud, makes it a Wi-Fi device.</li>
+    <li>Each device has exactly one path back to the router. Connecting something that's already connected asks before moving it, and a connection that would make a loop is refused: a loop can take the whole network down.</li>
+    <li>When the port on the router or a managed switch is free, connecting sets it up for you: a trunk for an AP or managed switch, the device's network for a device or unmanaged switch.</li>
+    <li>Click a line to edit the connection: the port at each end, what the port carries, and a cable note such as "Cat6, wall jack 3", which shows on the map.</li>
+    <li>To bend a line, select it and drag one of the small squares along it. Drag a round bend point to move it; double-click it to remove it. <b>Straighten</b> removes every bend.</li>
+  </ul>
   <h3>Adding from the map</h3>
-  <p><b>+ Add switch or device</b> opens a panel. Choose what you're adding, a name, where it plugs in and, for devices and unmanaged switches, which network. The panel tells you what will change: an AP or managed switch sets its port to a trunk; a device or unmanaged switch sets its port to the network you chose. Everything you add also appears in Hardware or in DHCP reservations.</p>
+  <p><b>+ Add switch or device</b> opens the panel. Choose a managed or unmanaged switch, an access point, a device with a reserved address, an <a href="#guide-others">other device</a> (visual only) or a <a href="#guide-planned">note box</a>, then where it plugs in. The panel tells you what will change on that port before you press Add.</p>
+</section>
+
+<section class="card" id="guide-planned" tabindex="-1">
+  <h2>Planned lines and note boxes</h2>
+  <p>Use these to sketch what isn't real yet, such as a cable you still have to run or a switch you mean to buy. Scripts and checks ignore them.</p>
+  <ul>
+    <li>Set <b>Draw</b> to <b>Planned line</b>, then connect two boxes as usual. Planned lines are dashed blue, can join any two boxes, and take bends and a label.</li>
+    <li>A <b>note box</b> is a plain text box with an optional icon (switch, access point, router, room, device). End planned lines on note boxes rather than drawing lines to nowhere, so the map stays readable.</li>
+    <li>Tick <b>Show in the Other devices list</b> on a note box to list it there as well.</li>
+    <li>Connecting to a note box or the modem always makes a planned line.</li>
+  </ul>
 </section>
 
 <section class="card" id="guide-export" tabindex="-1">
@@ -156,9 +192,9 @@
   <ul>
     <li><b>PNG</b>: a picture at twice screen resolution, for sharing.</li>
     <li><b>SVG</b>: a vector drawing with exact coordinates. Opens in browsers, Inkscape, Illustrator and most drawing programs.</li>
-    <li><b>DXF for CAD</b>: lines and text for CAD programs, as DXF R12, which nearly every CAD program imports. Units are inches, 1 inch for every 100 map pixels, with up pointing up. Layers: <code>PT_BOXES</code>, <code>PT_LINKS_TRUNK</code>, <code>PT_LINKS_ACCESS</code>, <code>PT_LINKS_MESH</code>, <code>PT_LINKS_OTHER</code> and <code>PT_LABELS</code>.</li>
+    <li><b>DXF for CAD</b>: lines and text for CAD programs, as DXF R12, which nearly every CAD program imports. Units are inches, 1 inch for every 100 map pixels, with up pointing up. Layers: <code>PT_BOXES</code>, <code>PT_NOTES</code>, <code>PT_LINKS_TRUNK</code>, <code>PT_LINKS_ACCESS</code>, <code>PT_LINKS_MESH</code>, <code>PT_WIRELESS</code>, <code>PT_LINKS_OTHER</code>, <code>PT_PLANNED</code> and <code>PT_LABELS</code>.</li>
   </ul>
-  <p>Exports use the colours of the theme you're in. Switch to Light first for a white background.</p>
+  <p>Exports always show the whole map, whatever you're zoomed into, without selection marks. They use the colours of the theme you're in, so switch to Light first for a white background. Other devices appear in exports when they're turned on.</p>
 </section>
 
 <section class="card" id="guide-general" tabindex="-1">
@@ -239,6 +275,23 @@
     <li>If a device has an address typed into it, switch it to automatic (DHCP), or type in the address shown here.</li>
     <li>Set <b>Plugged into</b> to draw it on the map and to check that its port puts it on the right VLAN.</li>
   </ul>
+  <h3>Wi-Fi devices</h3>
+  <p><b>Plugged into</b> has three Wi-Fi choices:</p>
+  <ul>
+    <li><b>Wi-Fi via ap-1</b> (or another AP): drawn under that AP, for a device that sits near it.</li>
+    <li><b>Wi-Fi (roams between APs)</b>: for phones and laptops that move around. Drawn under the Wi-Fi cloud, which every AP serves.</li>
+    <li><b>Wi-Fi</b>: when you don't know or don't mind which AP.</li>
+  </ul>
+  <p>The checks warn if the device's network has no Wi-Fi turned on. Phones, tablets and laptops use a random "private" MAC address on each network by default: turn that off for your network on the device (often called Private address, Random MAC or Private Wi-Fi address), or its reservation won't match.</p>
+</section>
+
+<section class="card" id="guide-others" tabindex="-1">
+  <h2>Other devices</h2>
+  <p>Tick <b>Show other devices</b> to draw PCs, phones, TVs, consoles, cameras, printers and smart-home devices on the map without giving them a reserved address. Choose <b>Other</b> to type your own type name. They're off by default, never go into the scripts, and appear in map exports while they're turned on.</p>
+  <ul>
+    <li>Give each one a <b>Plugged into</b> setting, wired or Wi-Fi, and optionally a network.</li>
+    <li><b>Reserve</b> turns a device into a DHCP reservation when you decide it needs a fixed address.</li>
+  </ul>
 </section>
 
 <section class="card" id="guide-vpn" tabindex="-1">
@@ -292,7 +345,18 @@
     <li><b>Import plan</b> loads it back. Plans from the earlier "Your Home Network Planner F-A" load too.</li>
     <li>The page doesn't save your plan on its own, and saving the page with Ctrl+S doesn't save it either. If you close the tab, the browser asks first.</li>
     <li><b>Reset</b> starts over from the defaults, with new random Wi-Fi passwords.</li>
-    <li>The Light/Dark choice is the only thing remembered in your browser.</li>
+    <li>Your Light/Dark choice and the scroll-wheel zoom setting are the only things remembered in your browser.</li>
+  </ul>
+</section>
+
+<section class="card" id="guide-undo" tabindex="-1">
+  <h2>Undo and redo</h2>
+  <ul>
+    <li><b>↶ Undo</b> and <b>Redo ↷</b> in the header, or Ctrl+Z and Ctrl+Shift+Z (Ctrl+Y works too). On a Mac, use ⌘.</li>
+    <li>Undo covers your last 50 changes anywhere in the plan: fields, lists, the map, even Import plan and Reset. A short message says what was undone.</li>
+    <li>One drag is one step, and typing in a field is one step, saved when you leave the field. While you're typing, Ctrl+Z undoes letters in that field instead.</li>
+    <li>Zoom, pan, what's selected and the theme aren't changes to your network, so undo skips them.</li>
+    <li>The history stays in memory and is gone when you close the tab. It's never saved, because every step holds a copy of your passwords.</li>
   </ul>
 </section>
 
@@ -316,8 +380,23 @@
     <li>GL.iNet Flint 2 (GL-MT6000), router</li>
     <li>Zyxel NWA50AX Pro, access point, wired and mesh</li>
   </ul>
-  <p>Other devices work in principle through Read from device or Custom, and show as <i>Not yet tested</i> until someone reports a run. If you've used the planner on another model, open an issue on the project's GitHub page with the model, the OpenWrt version and the output of <code>ubus call system board; cat /etc/board.json</code> (no passwords in it). Never attach a script or a plan file: they contain your keys.</p>
-  <p>Potato Tornado is free and open source under GPL-3.0-or-later. Fixes and new presets are welcome as pull requests.</p>
+  <p>Other devices work in principle through Read from device or Custom, and show as <i>Not yet tested</i> until someone reports a run. If you've used the planner on another model, please <a href="#guide-report">report it</a>. Never attach a script or a plan file: they contain your keys.</p>
+  <p>Potato Tornado is free and open source under GPL-3.0-or-later. Fixes and new presets are welcome as pull requests on <a href="{{REPO}}" target="_blank" rel="noopener noreferrer">the project's GitHub page</a>.</p>
+</section>
+
+<section class="card" id="guide-report" tabindex="-1">
+  <h2>Reporting a tested device or a problem</h2>
+  <h3>A tested device</h3>
+  <p>Press <b>Report a tested device</b> at the top of the Hardware section, or here: <button type="button" class="small" data-act="openReport">Report a tested device</button></p>
+  <ol>
+    <li>Tick the devices you ran the scripts on and fill in their OpenWrt version.</li>
+    <li>Mark what worked and what didn't. Add notes in your own words if something went wrong.</li>
+    <li>Read the message, then press <b>Copy</b> and paste it into a new issue, or press <b>Open issue on GitHub</b>, which opens the issue with the message filled in.</li>
+  </ol>
+  <p>The message holds hardware facts only: model, board name, OpenWrt and kernel version, port names, radios, and counts such as how many VLANs you used. It leaves out Wi-Fi names, the mesh ID and the mobility domain (your Wi-Fi broadcasts these, and public Wi-Fi maps can tie them to a street address), MAC and IP addresses, hostnames, device names, firewall settings, VPN details and your time zone. Your Wi-Fi country is left out unless you tick it. If your notes contain a Wi-Fi name, password, device name or other secret from your plan, the message can't be copied or posted until you remove it.</p>
+  <p>Posting an issue links your GitHub account to owning that hardware. That's fine for most people, but it's your call.</p>
+  <h3>A problem</h3>
+  <p>Open the <a href="{{REPO}}/issues/new?template=bug-report.yml&amp;version={{VERSION}}" target="_blank" rel="noopener noreferrer">bug report form</a> on GitHub. Describe what you did and what happened in words, and include the error line if there was one. Don't paste a whole script, <code>uci show</code> output, a plan file or a screenshot that shows your Wi-Fi names.</p>
 </section>
 
 <section class="card" id="guide-glossary" tabindex="-1">
@@ -328,7 +407,9 @@
     <dt>DFS</dt><dd>5 GHz channels shared with radar. Usable, with a short wait at start-up.</dd>
     <dt>Mesh</dt><dd>A wireless link between the router and an AP that has no cable. Carries one network.</dd>
     <dt>OpenWrt</dt><dd>Free, open-source firmware for routers and access points.</dd>
+    <dt>Planned line</dt><dd>A dashed line on the map for something that isn't built yet. Ignored by scripts and checks.</dd>
     <dt>PVID</dt><dd>On a managed switch, the VLAN a port gives untagged traffic.</dd>
+    <dt>Roaming</dt><dd>A phone or laptop moving from one access point to another as you walk around.</dd>
     <dt>SSID</dt><dd>A Wi-Fi network's name.</dd>
     <dt>Tagged / untagged</dt><dd>Tagged traffic carries a VLAN number so several networks can share one cable. Untagged traffic has none, so ordinary devices understand it.</dd>
     <dt>Trunk</dt><dd>A port that carries one network untagged and the others tagged.</dd>

@@ -12,7 +12,12 @@ function normalize(s){
   const d = defaultSpec();
   s.router = Object.assign({ model: "glinet,gl-mt6000", read: null, customLan: "", customWan: "wan" }, s.router || {});
   s.switches = Array.isArray(s.switches) ? s.switches : [];
-  s.map = s.map && s.map.pos ? s.map : { pos: {} };
+  s.map = s.map && typeof s.map === "object" ? s.map : {};
+  s.map.pos = s.map.pos || {}; s.map.bends = s.map.bends || {};
+  s.map.planned = Array.isArray(s.map.planned) ? s.map.planned : [];
+  s.map.notes = Array.isArray(s.map.notes) ? s.map.notes : [];
+  s.others = s.others && Array.isArray(s.others.items) ? s.others : { on: false, items: [] };
+  for (const o of s.others.items){ if (!o.link) o.link = { to: "", port: "" }; if (!("vlan" in o)) o.vlan = null; }
   for (const ap of s.aps || []){
     if (!ap.uplink) ap.uplink = "wired";
     if (!ap.meshVlan) ap.meshVlan = 20;
@@ -28,7 +33,7 @@ function normalize(s){
   }
   if (!s.meshKey) s.meshKey = d.meshKey;
   if (!s.meshId) s.meshId = d.meshId;
-  s.version = 2;
+  s.version = 3;
   return s;
 }
 
@@ -77,8 +82,9 @@ function nextHost(vlanId, from = 2){
   }
   return 254;
 }
+function allNames(){ return new Set(["router", "modem", ...spec.aps.map(a => a.name), ...spec.switches.map(s => s.name), ...spec.leases.map(l => l.name), ...spec.others.items.map(o => o.name)]); }
 function uniqueName(base){
-  const names = new Set(["router", ...spec.aps.map(a => a.name), ...spec.switches.map(s => s.name), ...spec.leases.map(l => l.name)]);
+  const names = allNames();
   let n = 1; while (names.has(`${base}-${n}`)) n++;
   return `${base}-${n}`;
 }
@@ -89,12 +95,18 @@ function portChoices(to){
   if (sw && isManaged(sw)) return sw.ports.map(p => [p.name, `port ${p.name} · ${p.mode === "trunk" ? "trunk" : p.mode === "unused" ? "unused" : "VLAN " + p.vlan}`]);
   return [];
 }
-function linkFields(path, selfName){
+function linkTargets(selfName, wifi){
+  const t = [["", "Not set"], ["router", "router"]].concat(spec.switches.filter(s => s.name !== selfName).map(s => [s.name, s.name + (isManaged(s) ? "" : " (unmanaged)")]));
+  if (wifi) t.push([WIFI, "Wi-Fi"], [WIFI_ROAM, "Wi-Fi (roams between APs)"], ...spec.aps.filter(a => a.enabled).map(a => [WIFI_AP + a.name, "Wi-Fi via " + a.name]));
+  return t;
+}
+function linkFields(path, selfName, wifi){
   const link = getPath(spec, path);
-  const targets = [["", "Not set"], ["router", "router"]].concat(spec.switches.filter(s => s.name !== selfName).map(s => [s.name, s.name + (isManaged(s) ? "" : " (unmanaged)")]));
+  const targets = linkTargets(selfName, wifi);
+  if (link.to && !targets.some(([v]) => v === link.to)) targets.push([link.to, link.to + " (missing)"]);
   const pc = portChoices(link.to);
   const portHtml = link.to && pc.length ? sel(path + ".port", pc, "text", 'data-rerender="1"')
-    : `<select disabled><option>${link.to ? "any port" : "—"}</option></select>`;
+    : `<select disabled><option>${isWifiLink(link.to) ? "wireless" : link.to ? "any port" : "—"}</option></select>`;
   return `<div class="pw">${sel(path + ".to", targets, "text", 'data-rerender="1" aria-label="Plugged into device"')}${portHtml.replace("<select ", '<select aria-label="Port" ')}</div>`;
 }
 function whoIsOn(to, port){
@@ -102,6 +114,7 @@ function whoIsOn(to, port){
   for (const a of spec.aps) if (a.enabled && !isMesh(a) && a.link && a.link.to === to && a.link.port === port) out.push(a.name);
   for (const s of spec.switches) if (s.link && s.link.to === to && s.link.port === port) out.push(s.name);
   for (const l of spec.leases) if (l.link && l.link.to === to && l.link.port === port) out.push(l.name);
+  if (spec.others.on) for (const o of spec.others.items) if (o.link && o.link.to === to && o.link.port === port) out.push(o.name);
   return out;
 }
 
@@ -212,7 +225,7 @@ function renderHardware(){
     </div>`;
   }).join("");
 
-  $("secHardware").innerHTML = `<h2>Hardware ${ib("hardware")}</h2>
+  $("secHardware").innerHTML = `<div class="row-head"><h2>Hardware ${ib("hardware")}</h2><div style="display:flex;gap:6px;align-items:center"><button type="button" class="small" data-act="openReport">Report a tested device</button>${ib("report")}</div></div>
     <p class="help">Pick each device from the list, or read it straight from the device. The ports, the map, the checks and the runbook all follow what you set here.</p>
     ${routerHtml}
     <div class="sub"><div class="row-head"><h3>Switches <span class="badge new">NEW</span> ${ib("switches")}</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="small" data-act="addSwitch" data-type="managed-web">+ Managed switch</button><button type="button" class="small" data-act="addSwitch" data-type="unmanaged">+ Unmanaged switch</button></div></div>
@@ -316,7 +329,7 @@ function renderPorts(){
 
 function renderLeases(){
   $("secLeases").innerHTML = `<h2>DHCP reservations ${ib("leases")}</h2>
-    <p class="help">Matched by MAC, so the device doesn't need to be connected yet. Rows without a MAC are skipped until you fill one in. Devices you plug in show on the map.</p>
+    <p class="help">Matched by MAC, so the device doesn't need to be connected yet. Rows without a MAC are skipped until you fill one in. Devices with a "Plugged into" setting, wired or Wi-Fi, show on the map.</p>
     <div class="tw"><table class="t" style="min-width:900px"><thead><tr><th scope="col" style="width:16%">Name ${ib("leaseName")}</th><th scope="col" style="width:19%">MAC ${ib("leaseMac")}</th><th scope="col" style="width:15%">VLAN ${ib("leaseVlan")}</th><th scope="col" style="width:9%">Host ${ib("leaseHost")}</th><th scope="col" style="width:12%">Address</th><th scope="col" style="width:24%">Plugged into ${ib("link")}</th><th scope="col" style="width:5%"><span class="muted">Remove</span></th></tr></thead><tbody>
     ${spec.leases.map((l, i) => `<tr>
       <td>${inp(`leases.${i}.name`, "text", 'data-rerender="1" aria-label="Name"')}</td>
@@ -324,9 +337,31 @@ function renderLeases(){
       <td>${sel(`leases.${i}.vlan`, vlanOpts(), "int", 'data-rerender="1" aria-label="VLAN"')}</td>
       <td>${inp(`leases.${i}.host`, "int", 'min="2" max="254" data-rerender="1" aria-label="Host number"')}</td>
       <td class="ip">${esc(spec.prefix)}.${esc(l.vlan)}.${esc(l.host)}</td>
-      <td>${linkFields(`leases.${i}.link`, "")}</td>
+      <td>${linkFields(`leases.${i}.link`, "", true)}</td>
       <td><button type="button" class="small del" data-act="delLease" data-i="${i}" aria-label="Remove ${esc(l.name)}">×</button></td></tr>`).join("")}
     </tbody></table></div><button type="button" class="small" data-act="addLease" style="margin-top:10px">+ Reservation</button>`;
+}
+
+function renderOthers(){
+  const o = spec.others;
+  const notes = spec.map.notes.filter(n => n.inList);
+  let body = "";
+  if (o.on){
+    body = `<div class="tw"><table class="t" style="min-width:980px"><thead><tr><th scope="col" style="width:15%">Name</th><th scope="col" style="width:20%">Type ${ib("otherType")}</th><th scope="col" style="width:14%">Network</th><th scope="col" style="width:24%">Plugged into ${ib("link")}</th><th scope="col" style="width:15%">Note</th><th scope="col" style="width:8%"><span class="muted">Reserve</span> ${ib("reserveOther")}</th><th scope="col" style="width:4%"><span class="muted">Remove</span></th></tr></thead><tbody>
+    ${o.items.map((d, i) => `<tr>
+      <td>${inp(`others.items.${i}.name`, "text", 'data-rerender="1" aria-label="Name"')}</td>
+      <td><div style="display:flex;flex-direction:column;gap:4px">${sel(`others.items.${i}.type`, OTHER_TYPES, "text", 'data-rerender="1" aria-label="Type"')}${d.type === "other" ? inp(`others.items.${i}.custom`, "text", 'placeholder="Your type name" aria-label="Your type name" data-rerender="1"') : ""}</div></td>
+      <td>${sel(`others.items.${i}.vlan`, [["", "Not set"]].concat(vlanOpts()), "intOrNull", 'aria-label="Network" data-rerender="1"')}</td>
+      <td>${linkFields(`others.items.${i}.link`, "", true)}</td>
+      <td>${inp(`others.items.${i}.note`, "text", 'aria-label="Note"')}</td>
+      <td><button type="button" class="small" data-act="reserveOther" data-i="${i}" aria-label="Give ${esc(d.name)} a reserved address">Reserve</button></td>
+      <td><button type="button" class="small del" data-act="delOther" data-i="${i}" aria-label="Remove ${esc(d.name)}">×</button></td></tr>`).join("")}
+    </tbody></table></div>${o.items.length ? "" : `<p class="help">No devices yet.</p>`}<button type="button" class="small" data-act="addOther" style="margin-top:10px">+ Device</button>`;
+  }
+  const noteList = notes.length ? `<div class="sub"><h3>Note boxes in this list ${ib("noteBox")}</h3><ul style="margin:0;padding-left:20px">${notes.map(n => `<li>${iconHtml(n.icon || "note", 16)} ${esc(n.text.split("\n")[0] || "(empty note)")} <button type="button" class="small" data-act="noteUnlist" data-id="${esc(n.id)}">Remove from list</button></li>`).join("")}</ul></div>` : "";
+  $("secOthers").innerHTML = `<h2>Other devices <span class="badge new">NEW</span> ${ib("others")}</h2>
+    <p class="help">PCs, phones, TVs and the like, for the map only. They don't get a reserved address and never go into the scripts. Press Reserve to turn one into a DHCP reservation.</p>
+    <div class="checks" style="margin-top:0">${chk("others.on", "<b>Show other devices</b> here and on the map", "", 'data-rerender="1"')}</div>${body}${noteList}`;
 }
 
 function renderProton(){
@@ -359,7 +394,7 @@ function fillInfoSlots(){ document.querySelectorAll("[data-info-slot]").forEach(
 function renderAll(){
   const y = window.scrollY;
   closePop();
-  renderStart(); renderHardware(); renderMapCard(); renderGeneral(); renderVlans(); renderPorts(); renderLeases(); renderProton(); renderRules();
+  renderStart(); renderHardware(); renderMapCard(); renderGeneral(); renderVlans(); renderPorts(); renderLeases(); renderOthers(); renderProton(); renderRules();
   regen();
   window.scrollTo(0, y);
 }
@@ -458,9 +493,16 @@ function setSwitchCount(sw, n){
   sw.ports = Array.from({ length: n }, (_, k) => old.find(p => p.name === String(k + 1)) || { name: String(k + 1), mode: "access", vlan: lanVlanId() });
   if (!sw.ports.some(p => p.name === sw.uplinkPort)){ sw.uplinkPort = String(n); sw.ports[n - 1].mode = "trunk"; sw.ports[n - 1].vlan = spec.mgmtVlan; }
 }
+function linkHolders(){ return [...spec.aps, ...spec.switches, ...spec.leases, ...spec.others.items]; }
 function renameEverywhere(oldName, newName){
-  for (const x of [...spec.aps, ...spec.switches, ...spec.leases]) if (x.link && x.link.to === oldName) x.link.to = newName;
+  for (const x of linkHolders()){
+    if (!x.link) continue;
+    if (x.link.to === oldName) x.link.to = newName;
+    else if (x.link.to === WIFI_AP + oldName) x.link.to = newName ? WIFI_AP + newName : "";
+    if (!x.link.to) x.link.port = "";
+  }
 }
+const PREFIX = { aps: "ap:", switches: "sw:", leases: "dev:", others: "oth:" };
 function newSwitch(type, link){
   const sw = { name: uniqueName(type === "unmanaged" ? "switch" : "sw"), type, host: nextHost(spec.mgmtVlan, 10), model: "custom", read: null, customLan: "", uplinkPort: "", link: link || { to: "", port: "" }, ports: [] };
   if (type === "managed-web") setSwitchCount(sw, 8);
@@ -484,6 +526,7 @@ document.addEventListener("input", e => {
   if (el.dataset.k){
     let v = el.dataset.t === "bool" ? el.checked : el.value;
     if (el.dataset.t === "int") v = el.value === "" ? NaN : parseInt(el.value, 10);
+    if (el.dataset.t === "intOrNull") v = el.value === "" ? null : parseInt(el.value, 10);
     const k = el.dataset.k;
     const prev = getPath(spec, k);
     setPath(spec, k, v);
@@ -491,11 +534,13 @@ document.addEventListener("input", e => {
       for (const o of spec.vlans) o.reach = o.reach.map(r => r === prev ? v : r);
       for (const r of spec.rules){ if (r.src === prev) r.src = v; if (r.dest === prev) r.dest = v; }
     }
-    if (/^(aps|switches|leases)\.\d+\.name$/.test(k) && prev !== v) renameEverywhere(prev, v);
+    let mm;
+    if ((mm = k.match(/^(aps|switches|leases)\.\d+\.name$/)) && prev !== v){ renameEverywhere(prev, v); renameNode(PREFIX[mm[1]], prev, v); }
+    if (/^others\.items\.\d+\.name$/.test(k) && prev !== v) renameNode("oth:", prev, v);
     if (/^switches\.\d+\.ports\.\d+\.name$/.test(k)){
       const sw = spec.switches[+k.split(".")[1]];
       if (sw.uplinkPort === prev) sw.uplinkPort = v;
-      for (const x of [...spec.aps, ...spec.switches, ...spec.leases]) if (x.link && x.link.to === sw.name && x.link.port === prev) x.link.port = v;
+      for (const x of linkHolders()) if (x.link && x.link.to === sw.name && x.link.port === prev) x.link.port = v;
     }
     regen();
   } else if (el.dataset.reach !== undefined){
@@ -508,7 +553,8 @@ document.addEventListener("input", e => {
 document.addEventListener("change", e => {
   const el = e.target;
   if (el.dataset.add !== undefined) return;
-  if (el.dataset.swcount !== undefined){ setSwitchCount(spec.switches[+el.dataset.swcount], parseInt(el.value, 10)); renderAll(); return; }
+  if (el.dataset.swcount !== undefined){ const sw = spec.switches[+el.dataset.swcount]; setSwitchCount(sw, parseInt(el.value, 10)); commit(`${sw.name}: number of ports`); renderAll(); return; }
+  if (el.dataset.reach !== undefined){ commit(labelFor(el)); return; }
   if (!el.dataset.k) return;
   const k = el.dataset.k;
   if (/^vlans\.\d+\.id$/.test(k)){
@@ -535,11 +581,14 @@ document.addEventListener("change", e => {
     if (sw.type === "managed-openwrt"){ if (!sw.customLan) sw.customLan = sw.ports.map(p => p.name).join(" ") || "lan1 lan2 lan3 lan4"; syncSwitchPorts(sw); }
     if (isManaged(sw) && !(sw.host >= 2)) sw.host = nextHost(spec.mgmtVlan, 10);
   }
-  if ((m = k.match(/^(aps|switches|leases)\.(\d+)\.link\.to$/))){
-    const x = spec[m[1]][+m[2]], pc = portChoices(x.link.to);
+  if ((m = k.match(/^(aps|switches|leases|others\.items)\.(\d+)\.link\.to$/))){
+    const x = getPath(spec, `${m[1]}.${m[2]}`), pc = portChoices(x.link.to);
+    const id = (m[1] === "others.items" ? "oth:" : PREFIX[m[1]]) + x.name;
+    if (spec.map.bends[id]) delete spec.map.bends[id];
     const free = pc.find(([n]) => !whoIsOn(x.link.to, n).filter(w => w !== x.name).length);
     x.link.port = pc.length ? (free || pc[0])[0] : "";
   }
+  commit(labelFor(el));
   if (el.dataset.rerender) renderAll();
 });
 document.addEventListener("click", e => {
@@ -550,39 +599,58 @@ document.addEventListener("click", e => {
   if (b.dataset.copy){ navigator.clipboard.writeText(textFor(b.dataset.copy)).then(() => flash(b, "Copied")); return; }
   if (b.dataset.copytext){ navigator.clipboard.writeText(b.dataset.copytext).then(() => flash(b, "Copied")); return; }
   const act = b.dataset.act; if (!act) return;
+  if (act === "undo"){ undo(); return; }
+  if (act === "redo"){ redo(); return; }
+  if (act === "openReport"){ openReport(); return; }
   const i = +b.dataset.i;
+  let label = "";
   const used = new Set(spec.vlans.map(v => v.id));
   switch (act){
-    case "regenMd": spec.mobilityDomain = randHex(4); break;
+    case "regenMd": spec.mobilityDomain = randHex(4); label = "new mobility domain"; break;
     case "showPw": { const x = b.parentElement.querySelector("input"); x.type = x.type === "password" ? "text" : "password"; b.textContent = x.type === "password" ? "Show" : "Hide"; return; }
-    case "genPw": spec.vlans[i].psk = randPass(20); break;
+    case "genPw": spec.vlans[i].psk = randPass(20); label = `VLAN ${spec.vlans[i].id}: new Wi-Fi password`; break;
     case "readDevice": { const t = b.dataset.target; const r = reads[t] || {}; r.result = parseBoard(r.text || ""); reads[t] = r; break; }
     case "useRead": {
       const t = b.dataset.target, res = (reads[t] || {}).result;
       if (!res || !res.ok) return;
-      const keep = { board: res.board, model: res.model, release: res.release, lan: res.lan, wan: res.wan, bands: res.bands, preset: res.preset ? { id: res.preset.id, tested: res.preset.tested } : null };
+      const keep = { board: res.board, model: res.model, release: res.release, kernel: res.kernel || "", lan: res.lan, wan: res.wan, bands: res.bands, preset: res.preset ? { id: res.preset.id, tested: res.preset.tested } : null };
+      label = "used ports read from " + (res.model || res.board);
       if (t === "router"){ spec.router.read = keep; spec.router.model = "read"; syncRouterPorts(); }
       else if (t.startsWith("ap:")){ const ap = spec.aps[+t.slice(3)]; ap.read = keep; ap.model = "read"; ap.port = res.lan[0]; }
       else if (t.startsWith("sw:")){ const sw = spec.switches[+t.slice(3)]; sw.read = keep; sw.model = "read"; syncSwitchPorts(sw); }
       delete reads[t];
       break;
     }
-    case "addVlan": { let id = 70; while (used.has(id)) id += 10; spec.vlans.push({ id, name: "vlan" + id, label: "", internet: "wan", dns: "pihole", blockDns: false, admin: false, reach: [], dhcp: true, poolStart: 150, poolEnd: 230, lease: "24h", ssid: "", psk: randPass(20), sec: "sae-mixed", bands: "both", wifiOn: false, isolate: false, roaming: true }); break; }
-    case "delVlan": { const n = spec.vlans[i].name; if (!confirm(`Remove VLAN ${spec.vlans[i].id} (${n})?`)) return; spec.vlans.splice(i, 1); for (const o of spec.vlans) o.reach = o.reach.filter(r => r !== n); break; }
-    case "addAp": spec.aps.push(newAp()); break;
-    case "delAp": { const n = spec.aps[i].name; spec.aps.splice(i, 1); delete spec.map.pos["ap:" + n]; break; }
-    case "addSwitch": spec.switches.push(newSwitch(b.dataset.type)); break;
-    case "delSwitch": { const n = spec.switches[i].name; if (!confirm(`Remove ${n}? Anything plugged into it becomes unconnected.`)) return; spec.switches.splice(i, 1); renameEverywhere(n, ""); for (const x of [...spec.aps, ...spec.switches, ...spec.leases]) if (x.link && !x.link.to) x.link.port = ""; delete spec.map.pos["sw:" + n]; break; }
-    case "addLease": { const vid = lanVlanId(); spec.leases.push({ name: uniqueName("device"), mac: "", vlan: vid, host: nextHost(vid, 20), link: { to: "", port: "" } }); break; }
-    case "delLease": { const n = spec.leases[i].name; spec.leases.splice(i, 1); delete spec.map.pos["dev:" + n]; break; }
-    case "addRule": spec.rules.push({ on: true, name: "New rule", src: "lan", dest: "servers", destIp: "", port: "", proto: "tcp" }); break;
-    case "delRule": spec.rules.splice(i, 1); break;
+    case "addVlan": { let id = 70; while (used.has(id)) id += 10; label = `added VLAN ${id}`; spec.vlans.push({ id, name: "vlan" + id, label: "", internet: "wan", dns: "pihole", blockDns: false, admin: false, reach: [], dhcp: true, poolStart: 150, poolEnd: 230, lease: "24h", ssid: "", psk: randPass(20), sec: "sae-mixed", bands: "both", wifiOn: false, isolate: false, roaming: true }); break; }
+    case "delVlan": { const n = spec.vlans[i].name; if (!confirm(`Remove VLAN ${spec.vlans[i].id} (${n})?`)) return; spec.vlans.splice(i, 1); for (const o of spec.vlans) o.reach = o.reach.filter(r => r !== n); label = `removed VLAN ${n}`; break; }
+    case "addAp": { const ap = newAp(); spec.aps.push(ap); label = "added " + ap.name; break; }
+    case "delAp": { const n = spec.aps[i].name; spec.aps.splice(i, 1); renameEverywhere(n, ""); forgetNode("ap:" + n); label = "removed " + n; break; }
+    case "addSwitch": { const sw = newSwitch(b.dataset.type); spec.switches.push(sw); label = "added " + sw.name; break; }
+    case "delSwitch": { const n = spec.switches[i].name; if (!confirm(`Remove ${n}? Anything plugged into it becomes unconnected.`)) return; spec.switches.splice(i, 1); renameEverywhere(n, ""); forgetNode("sw:" + n); label = "removed " + n; break; }
+    case "addLease": { const vid = lanVlanId(); const n = uniqueName("device"); spec.leases.push({ name: n, mac: "", vlan: vid, host: nextHost(vid, 20), link: { to: "", port: "" } }); label = "added reservation " + n; break; }
+    case "delLease": { const n = spec.leases[i].name; spec.leases.splice(i, 1); forgetNode("dev:" + n); label = "removed " + n; break; }
+    case "addOther": { const n = uniqueName("device"); spec.others.items.push(newOther(n)); label = "added " + n; break; }
+    case "delOther": { const n = spec.others.items[i].name; spec.others.items.splice(i, 1); forgetNode("oth:" + n); label = "removed " + n; break; }
+    case "reserveOther": { const n = spec.others.items[i].name; reserveOther(i); label = n + ": gave it a reserved address"; toast(`${n} moved to DHCP reservations. Add its MAC there.`); break; }
+    case "noteUnlist": { const nb = spec.map.notes.find(x => x.id === b.dataset.id); if (nb) nb.inList = false; label = "note box: removed from list"; break; }
+    case "addRule": spec.rules.push({ on: true, name: "New rule", src: "lan", dest: "servers", destIp: "", port: "", proto: "tcp" }); label = "added a rule"; break;
+    case "delRule": label = "removed rule " + spec.rules[i].name; spec.rules.splice(i, 1); break;
     case "backToPlanner": location.hash = ""; return;
     default: return; // map actions are handled in map.js
   }
   e.preventDefault();
+  if (label) commit(label);
   renderAll();
 });
+function newOther(name, link){ return { name, type: "pc", custom: "", vlan: null, link: link || { to: "", port: "" }, note: "" }; }
+function reserveOther(i){
+  const o = spec.others.items[i];
+  const feed = o.link && o.link.to && !isWifiLink(o.link.to) ? portCarries(spec, o.link.to, o.link.port) : null;
+  const vid = o.vlan || (feed && feed.vlan) || lanVlanId();
+  spec.leases.push({ name: o.name, mac: "", vlan: vid, host: nextHost(vid, 20), link: Object.assign({}, o.link) });
+  spec.others.items.splice(i, 1);
+  renameNode("oth:", o.name, o.name, "dev:");
+}
 
 /* ---------- plan file ---------- */
 $("btnExport").onclick = () => {
@@ -596,11 +664,13 @@ $("fileImport").onchange = async e => {
     if (!s.vlans || !s.ports) throw new Error("this isn't a network plan file");
     spec = normalize(Object.assign(defaultSpec(), s));
     for (const k of Object.keys(reads)) delete reads[k];
+    if (typeof mapAfterRestore === "function") mapAfterRestore();
+    commit("imported " + f.name);
     renderAll();
   } catch (err) { alert("Couldn't load that file: " + err.message); }
   e.target.value = "";
 };
-$("btnReset").onclick = () => { if (confirm("Throw away the current plan and start from the defaults? (New random Wi-Fi passwords.)")) { spec = normalize(defaultSpec()); renderAll(); } };
+$("btnReset").onclick = () => { if (confirm("Start over from the defaults? (New random Wi-Fi passwords. You can undo this.)")) { spec = normalize(defaultSpec()); if (typeof mapAfterRestore === "function") mapAfterRestore(); commit("reset the plan"); renderAll(); } };
 window.addEventListener("beforeunload", e => { e.preventDefault(); e.returnValue = ""; });
 
 /* ---------- theme ---------- */

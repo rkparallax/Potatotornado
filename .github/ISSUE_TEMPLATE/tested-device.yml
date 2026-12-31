@@ -1,0 +1,37 @@
+name: Tested device
+description: Report a router, access point or switch you've run Potato Tornado's scripts on.
+title: "Tested: "
+labels: ["tested-device"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing! The easiest way to fill this in: in the planner, press **Report a tested device** (top of the Hardware section), then **Open issue on GitHub**. The report box below is filled in for you.
+
+        **Please don't paste** a plan file, a script, `uci show` output, Wi-Fi names (SSIDs), passwords, keys, MAC or IP addresses, or screenshots that show any of them. Wi-Fi names and MAC addresses can be tied to a street address through public Wi-Fi maps.
+
+        Posting here links your GitHub account to owning this hardware.
+  - type: textarea
+    id: report
+    attributes:
+      label: Report
+      description: The message from the planner, or the model, board name (from `ubus call system board`), OpenWrt version and what worked.
+      placeholder: |
+        #### Router: GL.iNet Flint 2 (GL-MT6000)
+        - Board: glinet,gl-mt6000
+        - OpenWrt: 25.12.6
+        ...
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Workarounds, quirks, or steps that differed from the runbook. Describe in words.
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: This report has no passwords, keys, Wi-Fi names, MAC addresses or IP addresses.
+          required: true

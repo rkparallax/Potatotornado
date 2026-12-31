@@ -1,0 +1,201 @@
+"""Browser tests for the planner page. Needs Python 3 and Playwright (pip install playwright; playwright install chromium).
+Usage: python3 test/browser.py [path/to/potato-tornado.html]   Set CHROME=/path/to/chrome to use an installed browser.
+Prints one line per check and exits non-zero if any fail. Screenshots go to test/out/."""
+import asyncio, json, os, sys, pathlib
+from playwright.async_api import async_playwright
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+PAGE = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ROOT / "dist" / "potato-tornado.html").resolve()
+OUT = ROOT / "test" / "out"; OUT.mkdir(parents=True, exist_ok=True)
+fails = []
+def check(name, ok, extra=""):
+    print(("PASS " if ok else "FAIL ") + name + (f"  [{extra}]" if extra and not ok else ""))
+    if not ok: fails.append(name)
+
+async def node_center(pg, nid):
+    bb = await pg.locator(f'#mapView [data-node="{nid}"] rect.box').bounding_box()
+    return bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2
+
+async def drag_handle(pg, frm, to):
+    await pg.locator(f'#mapView [data-node="{frm}"]').click()
+    h = await pg.locator(f'#mapView [data-handle="{frm}"] circle').nth(1).bounding_box()
+    tx, ty = await node_center(pg, to)
+    await pg.mouse.move(h["x"] + h["width"] / 2, h["y"] + h["height"] / 2); await pg.mouse.down()
+    await pg.mouse.move(tx, ty, steps=8); await pg.mouse.up(); await pg.wait_for_timeout(150)
+
+async def main():
+    async with async_playwright() as p:
+        kw = {"args": ["--no-sandbox"]}
+        if os.environ.get("CHROME"): kw["executable_path"] = os.environ["CHROME"]
+        b = await p.chromium.launch(**kw)
+        ctx = await b.new_context(viewport={"width": 1500, "height": 950}, accept_downloads=True)
+        pg = await ctx.new_page()
+        errs = []
+        pg.on("pageerror", lambda e: errs.append(str(e)))
+        pg.on("console", lambda m: errs.append(m.text) if m.type == "error" else None)
+        pg.on("dialog", lambda d: asyncio.ensure_future(d.accept()))
+        await pg.goto(PAGE.as_uri()); await pg.wait_for_timeout(400)
+        J = lambda js: pg.evaluate(js)
+
+        check("loads ready", await pg.inner_text("#statusPill") == "Ready")
+        check("version shown", "v" + await J("PT_VERSION") in await pg.inner_text("header"))
+        check("every info bubble has text", await J("[...document.querySelectorAll('[data-info]')].every(b => INFO[b.dataset.info])"))
+        check("every guide link resolves", await J("""[...document.querySelectorAll('a[href^="#guide-"]')].every(a => document.getElementById(a.getAttribute('href').slice(1)))"""))
+        await pg.locator("#secMap").scroll_into_view_if_needed()
+
+        # select and edit
+        await pg.locator('#mapView [data-node="ap:ap-1"]').click()
+        check("click selects a box and opens its editor", "ap-1" in await pg.inner_text("#sidePanel") and await J("selection.has('ap:ap-1')"))
+        # connect by dragging the handle
+        await drag_handle(pg, "dev:pihole", "router")
+        link = await J("JSON.stringify(spec.leases.find(l => l.name === 'pihole').link)")
+        check("drag handle connects pihole to the router", '"to":"router"' in link and '"port":"lan4"' in link, link)
+        check("free port set to the device's network", await J("spec.ports.find(p => p.name === 'lan4').vlan") == 10)
+        check("new cable is selected for editing", await J("selection.has('e:dev:pihole')") and "Connection" in await pg.inner_text("#sidePanel"))
+        # undo / redo
+        await pg.click("#btnUndo"); await pg.wait_for_timeout(100)
+        check("undo reverses the connection", await J("spec.leases.find(l => l.name === 'pihole').link.to") == "")
+        check("undo shows what it undid", "Undid: connected pihole" in await pg.inner_text("#toast"))
+        await pg.keyboard.press("Control+Shift+Z"); await pg.wait_for_timeout(100)
+        check("Ctrl+Shift+Z redoes it", await J("spec.leases.find(l => l.name === 'pihole').link.to") == "router")
+
+        # add a managed switch from the panel, then connect printer with the Connect button
+        await pg.click('[data-act="mapToggle"]')
+        await pg.click('[data-act="mapType"][data-type="managed"]')
+        await pg.select_option('[data-add="port"]', "lan5")
+        await pg.click('[data-act="mapAdd"]'); await pg.wait_for_timeout(100)
+        check("add panel creates sw-1 on lan5 as a trunk", await J("spec.switches[0] && spec.switches[0].link.port === 'lan5' && spec.ports.find(p => p.name === 'lan5').mode === 'trunk'"))
+        await pg.locator('#mapView [data-node="dev:printer"]').click()
+        await pg.locator('#mapView [data-node="sw:sw-1"]').click(modifiers=["Shift"])
+        await pg.click("#btnConnect"); await pg.wait_for_timeout(100)
+        check("Connect button: printer into sw-1", await J("spec.leases.find(l => l.name === 'printer').link.to") == "sw-1")
+        check("printer's switch port set to its VLAN", await J("(() => { const l = spec.leases.find(l => l.name === 'printer'); return spec.switches[0].ports.find(p => p.name === l.link.port).vlan; })()") == 20)
+
+        # loop guard
+        await J("doConnect('sw:sw-1', 'router', 'network')")
+        await J("spec.switches.push(newSwitch('unmanaged', {to: 'sw-1', port: '2'})); renderAll()")
+        before = await J("JSON.stringify(spec.switches.map(s => s.link))")
+        await J("doConnect('sw:switch-1', 'sw:sw-1', 'network')")
+        check("a loop between switches is refused", await J("JSON.stringify(spec.switches.map(s => s.link))") == before and "loop" in await pg.inner_text("#toast"))
+
+        # Wi-Fi via AP from the reservations table
+        i = await J("spec.leases.findIndex(l => l.name === 'printer')")
+        await pg.select_option(f'[data-k="leases.{i}.link.to"]', "~ap:ap-1"); await pg.wait_for_timeout(100)
+        check("Wi-Fi via AP draws a wireless line under the AP", await J("lastModel.edges.some(e => e.id === 'e:dev:printer' && e.from.id === 'ap:ap-1' && e.style === 'wifi')"))
+
+        # other devices + cloud
+        await pg.click('[data-act="mapToggle"]')
+        check("+ Add shows the add form even with something selected", await pg.locator('[data-act="mapType"]').count() == 6)
+        await pg.click('[data-act="mapType"][data-type="other"]')
+        await pg.select_option('[data-add="otherType"]', "phone")
+        await pg.select_option('[data-add="to"]', "~roam")
+        await pg.fill('[data-add="name"]', "phone-1")
+        await pg.click('[data-act="mapAdd"]'); await pg.wait_for_timeout(100)
+        check("adding an other device turns the list on", await J("spec.others.on && spec.others.items[0].name === 'phone-1'"))
+        check("roaming device hangs off the Wi-Fi cloud", await J("!!lastModel.byId.wifi && lastModel.byId['oth:phone-1'].parent === 'wifi' && lastModel.cloudLinks.length >= 1"))
+        await J("spec.others.items[0].type = 'other'; spec.others.items[0].custom = 'Smart fridge'; renderAll()")
+        check("Other lets you name the type", await J("lastModel.byId['oth:phone-1'].sub") == "Smart fridge")
+        await pg.click('[data-act="reserveOther"][data-i="0"]'); await pg.wait_for_timeout(100)
+        check("Reserve moves it to DHCP reservations", await J("spec.leases.some(l => l.name === 'phone-1') && !spec.others.items.length"))
+
+        # note box + planned line
+        await pg.click('[data-act="mapToggle"]')
+        await pg.click('[data-act="mapType"][data-type="note"]')
+        await pg.fill('[data-add="noteText"]', "Future switch")
+        await pg.click('[data-act="mapAdd"]'); await pg.wait_for_timeout(100)
+        nid = await J("'note:' + spec.map.notes[0].id")
+        check("note box added with an icon", await J("spec.map.notes[0].text === 'Future switch' && spec.map.notes[0].icon === 'switch'"))
+        await pg.click('[data-act="mapDraw"][data-mode="planned"]')
+        await drag_handle(pg, nid, "router")
+        check("connecting to a note box makes a planned line", await J("spec.map.planned.length === 1 && lastModel.planned.length === 1"))
+        await pg.click('[data-act="mapDraw"][data-mode="network"]')
+
+        # bend a cable
+        await pg.locator('#mapView .ehit[data-sel="e:dev:server"]').click(force=True)
+        mh = await pg.locator('#mapView .mhandle').first.bounding_box()
+        await pg.mouse.move(mh["x"] + 6, mh["y"] + 6); await pg.mouse.down(); await pg.mouse.move(mh["x"] + 60, mh["y"] + 40, steps=5); await pg.mouse.up()
+        check("dragging a square adds a bend", await J("(spec.map.bends['dev:server'] || []).length >= 1"))
+        v = await pg.locator('#mapView .vhandle').first.bounding_box()
+        nb = await J("spec.map.bends['dev:server'].length")
+        await pg.mouse.dblclick(v["x"] + 7, v["y"] + 7); await pg.wait_for_timeout(100)
+        check("double-click removes a bend", await J(f"(spec.map.bends['dev:server'] || []).length") == nb - 1)
+
+        # pan and zoom
+        await J("document.getElementById('mapView').scrollIntoView({block: 'center'})")
+        bx = await pg.locator("#mapView").bounding_box()
+        s0 = await J("view.s"); t0 = await J("view.tx")
+        await pg.mouse.move(bx["x"] + 20, bx["y"] + bx["height"] - 20)
+        await pg.mouse.wheel(0, -300); await pg.wait_for_timeout(100)
+        check("plain scrolling doesn't zoom by default", await J("view.s") == s0)
+        await pg.keyboard.down("Control"); await pg.mouse.wheel(0, -300); await pg.keyboard.up("Control"); await pg.wait_for_timeout(100)
+        check("Ctrl+scroll zooms", await J("view.s") > s0)
+        await pg.check("#wheelZoom"); s1 = await J("view.s")
+        await J("document.getElementById('mapView').scrollIntoView({block: 'center'})")
+        bx = await pg.locator("#mapView").bounding_box()
+        await pg.mouse.move(bx["x"] + 20, bx["y"] + bx["height"] / 2)
+        await pg.mouse.wheel(0, 300); await pg.wait_for_timeout(100)
+        check("toggle makes plain scrolling zoom", await J("view.s") < s1)
+        await pg.uncheck("#wheelZoom")
+        await pg.mouse.move(bx["x"] + 15, bx["y"] + bx["height"] - 15); await pg.mouse.down(); await pg.mouse.move(bx["x"] + 115, bx["y"] + bx["height"] - 55, steps=4); await pg.mouse.up()
+        check("dragging empty space pans", await J("view.tx") != t0)
+        n_undo = await J("HIST.undo.length")
+        await pg.click('[data-act="mapFit"]')
+        check("zoom and pan aren't undo steps", await J("HIST.undo.length") == n_undo)
+
+        # move a box, delete with the keyboard
+        cx, cy = await node_center(pg, "dev:nas")
+        await pg.mouse.move(cx, cy); await pg.mouse.down(); await pg.mouse.move(cx + 80, cy + 64, steps=5); await pg.mouse.up()
+        check("dragging a box saves its position", await J("!!spec.map.pos['dev:nas']") and "moved nas" in await J("HIST.undo[HIST.undo.length-1].label"))
+        await pg.locator(f'#mapView [data-node="{nid}"]').click(); await pg.keyboard.press("Delete"); await pg.wait_for_timeout(100)
+        check("Delete removes a note box and its planned lines", await J("!spec.map.notes.length && !spec.map.planned.length"))
+
+        # report
+        await pg.click('[data-act="openReport"]'); await pg.wait_for_timeout(150)
+        check("already-tested devices start unticked", not await pg.is_checked('[data-rdev="router"]'))
+        await pg.check('[data-rdev="router"]'); await pg.wait_for_timeout(100)
+        await pg.fill('[data-rver="router"]', "25.12.6"); await pg.locator("#reportDlg h4").click(); await pg.wait_for_timeout(100)
+        txt = await pg.inner_text("#reportDlg pre")
+        check("OpenWrt version goes into the report", "OpenWrt: 25.12.6" in txt)
+        ssids = await J("spec.vlans.map(v => v.ssid).filter(Boolean)")
+        leaked = [s for s in ssids + [await J("spec.meshId"), await J("spec.mobilityDomain"), "10.10.", "aa:bb", await J("spec.domain")] if s and s in txt]
+        check("report has hardware facts", "glinet,gl-mt6000" in txt and "Planner version" in txt)
+        check("report leaks no SSIDs, mesh ID, domain, addresses or MACs", not leaked, str(leaked))
+        await pg.fill("[data-rnotes]", f"Couldn't join {ssids[0]} at first"); await pg.locator("#reportDlg h4").click(); await pg.wait_for_timeout(100)
+        check("a Wi-Fi name in the notes blocks Copy", await pg.locator('#reportDlg [data-ract="copy"]').is_disabled())
+        await pg.fill("[data-rnotes]", "Mesh took two tries"); await pg.locator("#reportDlg h4").click(); await pg.wait_for_timeout(100)
+        check("clean notes unblock it", not await pg.locator('#reportDlg [data-ract="copy"]').is_disabled())
+        href = await pg.locator('#reportDlg a.btn').get_attribute("href")
+        check("Open issue link uses the issue form", href.startswith(await J("REPO_URL")) and "template=tested-device.yml" in href)
+        await pg.click('#reportDlg [data-ract="close"]')
+
+        # exports
+        svg = await J("exportSvg()"); dxf = await J("exportDxf()")
+        (OUT / "map.svg").write_text(svg); (OUT / "map.dxf").write_text(dxf)
+        check("SVG export has no unresolved colours or handles", "var(--" not in svg and "chandle" not in svg and "ehit" not in svg)
+        check("DXF has the new layers", all(l in dxf for l in ["PT_WIRELESS", "PT_PLANNED", "PT_NOTES"]))
+        async with pg.expect_download() as dl:
+            await pg.click('[data-act="mapPng"]')
+        await (await dl.value).save_as(OUT / "map.png")
+        check("PNG export downloads", (OUT / "map.png").stat().st_size > 5000)
+
+        # import an older plan, then undo the import
+        old = json.dumps(await J("(() => { const s = defaultSpec(); delete s.others; s.map = { pos: {} }; s.version = 2; return s; })()"))
+        cur = await J("spec.leases.length")
+        await pg.set_input_files("#fileImport", files=[{"name": "old.json", "mimeType": "application/json", "buffer": old.encode()}]); await pg.wait_for_timeout(200)
+        check("older plan imports", await J("spec.version") == 3 and await pg.inner_text("#statusPill") == "Ready")
+        await pg.click("#btnUndo"); await pg.wait_for_timeout(100)
+        check("import can be undone", await J("spec.leases.length") == cur)
+
+        # looks
+        await pg.locator("#secMap").scroll_into_view_if_needed(); await pg.screenshot(path=str(OUT / "map-light.png"))
+        await pg.click('[data-theme-set="dark"]'); await pg.wait_for_timeout(150)
+        await pg.locator("#secMap").scroll_into_view_if_needed(); await pg.screenshot(path=str(OUT / "map-dark.png"))
+        await pg.set_viewport_size({"width": 390, "height": 844}); await pg.wait_for_timeout(200)
+        await pg.locator("#secMap").scroll_into_view_if_needed(); await pg.screenshot(path=str(OUT / "map-phone.png"))
+        check("no sideways scrolling on a phone", await J("document.documentElement.scrollWidth") <= 392, str(await J("document.documentElement.scrollWidth")))
+        check("no page errors", not errs, "; ".join(errs[:3]))
+        await b.close()
+    print(f"\n{len(fails)} failed" if fails else "\nall passed")
+    sys.exit(1 if fails else 0)
+
+asyncio.run(main())

@@ -108,13 +108,38 @@ h2 .ib,h3 .ib{width:22px;height:22px;font-size:12px}
 
 /* map */
 .mapwrap{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
-.mapview{flex:1 1 640px;min-width:0;border:1.5px solid var(--ink);background-color:var(--paper);overflow:auto;max-height:720px;position:relative;
-  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px}
-.mapview svg{display:block;touch-action:none}
-.mapview .node{cursor:grab}
-.mapview .node.drag{cursor:grabbing}
+.mapview{flex:1 1 640px;min-width:0;height:580px;min-height:320px;resize:vertical;border:1.5px solid var(--ink);background-color:var(--paper);overflow:hidden;position:relative;cursor:grab;touch-action:none}
+.mapview:active{cursor:grabbing}
+.mapview svg{display:block;touch-action:none;user-select:none;-webkit-user-select:none}
+.mapview .node{cursor:pointer}
 .mapview .node:focus{outline:none}
 .mapview .node:focus-visible rect.box{stroke:var(--focus);stroke-width:3}
+.mapview .ehit{cursor:pointer}
+.mapview .chandle{cursor:crosshair}
+.mapview .vhandle,.mapview .mhandle{cursor:move}
+.maptools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:0 0 10px}
+.maptools .sp{flex:1}
+.maptools .seg button{min-height:34px;padding:4px 10px}
+.maptools .zpct{display:inline-flex;align-items:center;justify-content:center;min-width:52px;font:12px var(--mono);border-left:1.5px solid var(--ink);border-right:1.5px solid var(--ink)}
+.addpanel .pbtns{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.addpanel h3{font-size:19px}
+.iconpick{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.iconpick button{width:40px;height:40px;min-height:40px;padding:0;justify-content:center;border-color:var(--rule)}
+.iconpick button[aria-checked="true"]{border-color:var(--ink);background:var(--ink);color:var(--paper)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.legend i.dot{border-top-style:dotted}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;background:var(--ink);color:var(--paper);padding:10px 16px;font-size:14px;border-radius:2px;box-shadow:0 4px 18px rgba(0,0,0,.25);max-width:min(560px,90vw)}
+dialog#reportDlg{width:min(760px,94vw);max-height:90vh;border:2px solid var(--ink);border-radius:2px;background:var(--panel);color:var(--ink);padding:0}
+dialog#reportDlg::backdrop{background:rgba(10,20,35,.55)}
+#reportDlg .rhead{padding:14px 20px;border-bottom:1.5px solid var(--ink);background:var(--soft)}
+#reportDlg .rhead h2{font-size:22px}
+#reportDlg .rbody{padding:16px 20px;overflow:auto}
+#reportDlg fieldset{border:1px solid var(--rule);padding:10px 14px;margin:0 0 12px}
+#reportDlg legend{font-weight:700;padding:0 6px;display:flex;align-items:center;gap:6px}
+#reportDlg .rdev{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--rule)}
+#reportDlg .rdev:last-child{border-bottom:none}
+#reportDlg .rw{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 12px;padding:4px 0}
+#reportDlg .rw .seg button{min-height:32px;padding:3px 10px;font-size:13px}
 .addpanel{flex:0 1 340px;min-width:280px;border:2px solid var(--ink);padding:16px;display:flex;flex-direction:column;gap:12px;background:var(--panel)}
 .addpanel h3{font-size:20px;display:flex;align-items:center;gap:8px}
 .typegrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}

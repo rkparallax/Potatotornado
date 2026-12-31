@@ -117,13 +117,38 @@ h2 .ib,h3 .ib{width:22px;height:22px;font-size:12px}
 
 /* map */
 .mapwrap{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
-.mapview{flex:1 1 640px;min-width:0;border:1.5px solid var(--ink);background-color:var(--paper);overflow:auto;max-height:720px;position:relative;
-  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px}
-.mapview svg{display:block;touch-action:none}
-.mapview .node{cursor:grab}
-.mapview .node.drag{cursor:grabbing}
+.mapview{flex:1 1 640px;min-width:0;height:580px;min-height:320px;resize:vertical;border:1.5px solid var(--ink);background-color:var(--paper);overflow:hidden;position:relative;cursor:grab;touch-action:none}
+.mapview:active{cursor:grabbing}
+.mapview svg{display:block;touch-action:none;user-select:none;-webkit-user-select:none}
+.mapview .node{cursor:pointer}
 .mapview .node:focus{outline:none}
 .mapview .node:focus-visible rect.box{stroke:var(--focus);stroke-width:3}
+.mapview .ehit{cursor:pointer}
+.mapview .chandle{cursor:crosshair}
+.mapview .vhandle,.mapview .mhandle{cursor:move}
+.maptools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:0 0 10px}
+.maptools .sp{flex:1}
+.maptools .seg button{min-height:34px;padding:4px 10px}
+.maptools .zpct{display:inline-flex;align-items:center;justify-content:center;min-width:52px;font:12px var(--mono);border-left:1.5px solid var(--ink);border-right:1.5px solid var(--ink)}
+.addpanel .pbtns{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.addpanel h3{font-size:19px}
+.iconpick{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.iconpick button{width:40px;height:40px;min-height:40px;padding:0;justify-content:center;border-color:var(--rule)}
+.iconpick button[aria-checked="true"]{border-color:var(--ink);background:var(--ink);color:var(--paper)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.legend i.dot{border-top-style:dotted}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;background:var(--ink);color:var(--paper);padding:10px 16px;font-size:14px;border-radius:2px;box-shadow:0 4px 18px rgba(0,0,0,.25);max-width:min(560px,90vw)}
+dialog#reportDlg{width:min(760px,94vw);max-height:90vh;border:2px solid var(--ink);border-radius:2px;background:var(--panel);color:var(--ink);padding:0}
+dialog#reportDlg::backdrop{background:rgba(10,20,35,.55)}
+#reportDlg .rhead{padding:14px 20px;border-bottom:1.5px solid var(--ink);background:var(--soft)}
+#reportDlg .rhead h2{font-size:22px}
+#reportDlg .rbody{padding:16px 20px;overflow:auto}
+#reportDlg fieldset{border:1px solid var(--rule);padding:10px 14px;margin:0 0 12px}
+#reportDlg legend{font-weight:700;padding:0 6px;display:flex;align-items:center;gap:6px}
+#reportDlg .rdev{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--rule)}
+#reportDlg .rdev:last-child{border-bottom:none}
+#reportDlg .rw{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 12px;padding:4px 0}
+#reportDlg .rw .seg button{min-height:32px;padding:3px 10px;font-size:13px}
 .addpanel{flex:0 1 340px;min-width:280px;border:2px solid var(--ink);padding:16px;display:flex;flex-direction:column;gap:12px;background:var(--panel)}
 .addpanel h3{font-size:20px;display:flex;align-items:center;gap:8px}
 .typegrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
@@ -185,12 +210,15 @@ pre.out{background:var(--code);color:var(--codeInk);font:12px/1.5 var(--mono);pa
 <header class="topbar">
   <svg class="logo" viewBox="0 0 100 116" width="46" height="54" role="img" aria-label="Potato Tornado logo"><g transform="rotate(-8 50 58)" fill="var(--panel)" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round"><path d="M50 6 L50 112" fill="none" stroke-linecap="round"/><path d="M33 86 L33 92 A16 6.5 0 0 0 65 92 L65 86Z"/><ellipse cx="49" cy="86" rx="16" ry="6.5"/><path d="M39 87.5 A10 3.5 0 0 0 58 86.5" fill="none" stroke-width="1.6"/><path d="M31 70 L31 76 A22 6.5 0 0 0 75 76 L75 70Z"/><ellipse cx="53" cy="70" rx="22" ry="6.5"/><path d="M37 71.5 A16 3.5 0 0 0 68 70.5" fill="none" stroke-width="1.6"/><path d="M19 54 L19 60 A28 6.5 0 0 0 75 60 L75 54Z"/><ellipse cx="47" cy="54" rx="28" ry="6.5"/><path d="M25 55.5 A22 3.5 0 0 0 68 54.5" fill="none" stroke-width="1.6"/><path d="M20 38 L20 44 A34 6.5 0 0 0 88 44 L88 38Z"/><ellipse cx="54" cy="38" rx="34" ry="6.5"/><path d="M26 39.5 A28 3.5 0 0 0 81 38.5" fill="none" stroke-width="1.6"/><path d="M5 22 L5 28 A40 6.5 0 0 0 85 28 L85 22Z"/><ellipse cx="45" cy="22" rx="40" ry="6.5"/><path d="M11 23.5 A34 3.5 0 0 0 78 22.5" fill="none" stroke-width="1.6"/></g></svg>
   <div class="title">
-    <h1>Potato Tornado Home Network Planner <span class="chip">v0.1.1</span></h1>
+    <h1>Potato Tornado Home Network Planner <span class="chip">v0.2.0</span></h1>
     <p class="tagline">Free, open-source OpenWrt planner and config generator for homelabs and small businesses. Privacy-focused: works offline, with no accounts and no tracking.</p>
   </div>
   <div class="tools">
     <span id="statusPill" class="status ok" role="status">Ready</span>
+    <div class="seg" role="group" aria-label="Undo and redo"><button type="button" id="btnUndo" data-act="undo" disabled aria-label="Nothing to undo">↶ Undo</button><button type="button" id="btnRedo" data-act="redo" disabled aria-label="Nothing to redo">Redo ↷</button></div>
+    <span data-info-slot="undo"></span>
     <a class="btn" id="btnGuide" href="#guide">Guide</a>
+    <a class="btn" href="https://github.com/rkparallax/Potatotornado" target="_blank" rel="noopener noreferrer" title="Project page: report a problem or a tested device">GitHub</a>
     <button id="btnExport" type="button">Export plan</button>
     <label class="btn" for="fileImport">Import plan</label><input id="fileImport" type="file" accept=".json,application/json" hidden>
     <button id="btnReset" type="button">Reset</button>
@@ -210,6 +238,7 @@ pre.out{background:var(--code);color:var(--codeInk);font:12px/1.5 var(--mono);pa
   <section class="card" id="secVlans"></section>
   <section class="card" id="secPorts"></section>
   <section class="card" id="secLeases"></section>
+  <section class="card" id="secOthers"></section>
   <section class="card" id="secProton"></section>
   <section class="card" id="secRules"></section>
   <section class="card" id="secOut">
@@ -239,6 +268,7 @@ pre.out{background:var(--code);color:var(--codeInk);font:12px/1.5 var(--mono);pa
     <li><a href="#guide-mesh">Mesh: an AP without a cable</a></li>
     <li><a href="#guide-switches">Switches, managed and unmanaged</a></li>
     <li><a href="#guide-map">The network map</a></li>
+    <li><a href="#guide-planned">Planned lines and note boxes</a></li>
     <li><a href="#guide-export">Exporting the map (PNG, SVG, DXF)</a></li>
     <li><a href="#guide-general">General settings</a></li>
     <li><a href="#guide-addresses">How addresses are numbered</a></li>
@@ -248,14 +278,17 @@ pre.out{background:var(--code);color:var(--codeInk);font:12px/1.5 var(--mono);pa
     <li><a href="#guide-roaming">Fast roaming</a></li>
     <li><a href="#guide-ports">Router ports: access and trunk</a></li>
     <li><a href="#guide-leases">DHCP reservations</a></li>
+    <li><a href="#guide-others">Other devices</a></li>
     <li><a href="#guide-vpn">VPN at the router</a></li>
     <li><a href="#guide-rules">Extra allow rules</a></li>
     <li><a href="#guide-outputs">Checks, scripts and dry runs</a></li>
     <li><a href="#guide-runbook">The runbook</a></li>
     <li><a href="#guide-cutover">Cutover day and bench mode</a></li>
     <li><a href="#guide-saving">Saving your plan</a></li>
+    <li><a href="#guide-undo">Undo and redo</a></li>
     <li><a href="#guide-troubleshooting">Troubleshooting</a></li>
     <li><a href="#guide-contribute">Tested devices and contributing</a></li>
+    <li><a href="#guide-report">Reporting a tested device or a problem</a></li>
     <li><a href="#guide-glossary">Glossary</a></li>
   </ol>
 </section>
@@ -367,12 +400,44 @@ pre.out{background:var(--code);color:var(--codeInk);font:12px/1.5 var(--mono);pa
   <ul>
     <li>a thick ink line is a trunk (every network),</li>
     <li>a coloured line is one network; the colours match the VLANs section,</li>
-    <li>a dashed grey line is a mesh link, or a link whose network isn't known yet,</li>
-    <li>a dashed red line goes to a port set to Unused.</li>
+    <li>a dotted line is Wi-Fi, a dashed grey line is a mesh link or a link whose network isn't known yet,</li>
+    <li>a dashed red line goes to a port set to Unused, and a dashed blue line is a <a href="#guide-planned">planned line</a>.</li>
   </ul>
-  <p>Drag boxes to tidy the drawing, or focus a box and use the arrow keys (hold Shift for bigger steps). Positions are saved in the plan file. <b>Tidy layout</b> puts everything back.</p>
+  <h3>Moving around</h3>
+  <ul>
+    <li>Drag empty space to pan. On a touch screen, drag with one finger and pinch to zoom.</li>
+    <li>Zoom with <b>+</b>, <b>−</b> and <b>Fit</b>, the + and − keys, or Ctrl+scroll. Tick <b>Scroll wheel zooms map</b> to zoom with plain scrolling instead; the page remembers that choice.</li>
+    <li>Drag the map's bottom edge to make it taller.</li>
+  </ul>
+  <h3>Selecting and editing</h3>
+  <ul>
+    <li>Click a box or a line to select it. Its settings open in the panel on the right: the same settings as in Hardware, DHCP reservations or Other devices, so a change in one place shows in the other.</li>
+    <li>Shift+click to select more than one. Press Delete to delete what's selected, Escape to clear the selection.</li>
+    <li>Drag boxes to arrange them, or focus a box and use the arrow keys (hold Shift for bigger steps). Positions are saved in the plan file. <b>Tidy layout</b> puts everything back and straightens every line.</li>
+    <li>Keyboard: Tab to a box and press Enter to select it.</li>
+  </ul>
+  <h3>Connecting</h3>
+  <ul>
+    <li>Select a box, then drag the <b>round handle</b> on its right edge onto another box. Or select two boxes and press <b>Connect</b>.</li>
+    <li>The planner works out which end is upstream: the router or a switch is the end things plug into. Connecting a device to an access point, or to the Wi-Fi cloud, makes it a Wi-Fi device.</li>
+    <li>Each device has exactly one path back to the router. Connecting something that's already connected asks before moving it, and a connection that would make a loop is refused: a loop can take the whole network down.</li>
+    <li>When the port on the router or a managed switch is free, connecting sets it up for you: a trunk for an AP or managed switch, the device's network for a device or unmanaged switch.</li>
+    <li>Click a line to edit the connection: the port at each end, what the port carries, and a cable note such as "Cat6, wall jack 3", which shows on the map.</li>
+    <li>To bend a line, select it and drag one of the small squares along it. Drag a round bend point to move it; double-click it to remove it. <b>Straighten</b> removes every bend.</li>
+  </ul>
   <h3>Adding from the map</h3>
-  <p><b>+ Add switch or device</b> opens a panel. Choose what you're adding, a name, where it plugs in and, for devices and unmanaged switches, which network. The panel tells you what will change: an AP or managed switch sets its port to a trunk; a device or unmanaged switch sets its port to the network you chose. Everything you add also appears in Hardware or in DHCP reservations.</p>
+  <p><b>+ Add switch or device</b> opens the panel. Choose a managed or unmanaged switch, an access point, a device with a reserved address, an <a href="#guide-others">other device</a> (visual only) or a <a href="#guide-planned">note box</a>, then where it plugs in. The panel tells you what will change on that port before you press Add.</p>
+</section>
+
+<section class="card" id="guide-planned" tabindex="-1">
+  <h2>Planned lines and note boxes</h2>
+  <p>Use these to sketch what isn't real yet, such as a cable you still have to run or a switch you mean to buy. Scripts and checks ignore them.</p>
+  <ul>
+    <li>Set <b>Draw</b> to <b>Planned line</b>, then connect two boxes as usual. Planned lines are dashed blue, can join any two boxes, and take bends and a label.</li>
+    <li>A <b>note box</b> is a plain text box with an optional icon (switch, access point, router, room, device). End planned lines on note boxes rather than drawing lines to nowhere, so the map stays readable.</li>
+    <li>Tick <b>Show in the Other devices list</b> on a note box to list it there as well.</li>
+    <li>Connecting to a note box or the modem always makes a planned line.</li>
+  </ul>
 </section>
 
 <section class="card" id="guide-export" tabindex="-1">
@@ -380,9 +445,9 @@ pre.out{background:var(--code);color:var(--codeInk);font:12px/1.5 var(--mono);pa
   <ul>
     <li><b>PNG</b>: a picture at twice screen resolution, for sharing.</li>
     <li><b>SVG</b>: a vector drawing with exact coordinates. Opens in browsers, Inkscape, Illustrator and most drawing programs.</li>
-    <li><b>DXF for CAD</b>: lines and text for CAD programs, as DXF R12, which nearly every CAD program imports. Units are inches, 1 inch for every 100 map pixels, with up pointing up. Layers: <code>PT_BOXES</code>, <code>PT_LINKS_TRUNK</code>, <code>PT_LINKS_ACCESS</code>, <code>PT_LINKS_MESH</code>, <code>PT_LINKS_OTHER</code> and <code>PT_LABELS</code>.</li>
+    <li><b>DXF for CAD</b>: lines and text for CAD programs, as DXF R12, which nearly every CAD program imports. Units are inches, 1 inch for every 100 map pixels, with up pointing up. Layers: <code>PT_BOXES</code>, <code>PT_NOTES</code>, <code>PT_LINKS_TRUNK</code>, <code>PT_LINKS_ACCESS</code>, <code>PT_LINKS_MESH</code>, <code>PT_WIRELESS</code>, <code>PT_LINKS_OTHER</code>, <code>PT_PLANNED</code> and <code>PT_LABELS</code>.</li>
   </ul>
-  <p>Exports use the colours of the theme you're in. Switch to Light first for a white background.</p>
+  <p>Exports always show the whole map, whatever you're zoomed into, without selection marks. They use the colours of the theme you're in, so switch to Light first for a white background. Other devices appear in exports when they're turned on.</p>
 </section>
 
 <section class="card" id="guide-general" tabindex="-1">
@@ -463,6 +528,23 @@ pre.out{background:var(--code);color:var(--codeInk);font:12px/1.5 var(--mono);pa
     <li>If a device has an address typed into it, switch it to automatic (DHCP), or type in the address shown here.</li>
     <li>Set <b>Plugged into</b> to draw it on the map and to check that its port puts it on the right VLAN.</li>
   </ul>
+  <h3>Wi-Fi devices</h3>
+  <p><b>Plugged into</b> has three Wi-Fi choices:</p>
+  <ul>
+    <li><b>Wi-Fi via ap-1</b> (or another AP): drawn under that AP, for a device that sits near it.</li>
+    <li><b>Wi-Fi (roams between APs)</b>: for phones and laptops that move around. Drawn under the Wi-Fi cloud, which every AP serves.</li>
+    <li><b>Wi-Fi</b>: when you don't know or don't mind which AP.</li>
+  </ul>
+  <p>The checks warn if the device's network has no Wi-Fi turned on. Phones, tablets and laptops use a random "private" MAC address on each network by default: turn that off for your network on the device (often called Private address, Random MAC or Private Wi-Fi address), or its reservation won't match.</p>
+</section>
+
+<section class="card" id="guide-others" tabindex="-1">
+  <h2>Other devices</h2>
+  <p>Tick <b>Show other devices</b> to draw PCs, phones, TVs, consoles, cameras, printers and smart-home devices on the map without giving them a reserved address. Choose <b>Other</b> to type your own type name. They're off by default, never go into the scripts, and appear in map exports while they're turned on.</p>
+  <ul>
+    <li>Give each one a <b>Plugged into</b> setting, wired or Wi-Fi, and optionally a network.</li>
+    <li><b>Reserve</b> turns a device into a DHCP reservation when you decide it needs a fixed address.</li>
+  </ul>
 </section>
 
 <section class="card" id="guide-vpn" tabindex="-1">
@@ -516,7 +598,18 @@ pre.out{background:var(--code);color:var(--codeInk);font:12px/1.5 var(--mono);pa
     <li><b>Import plan</b> loads it back. Plans from the earlier "Your Home Network Planner F-A" load too.</li>
     <li>The page doesn't save your plan on its own, and saving the page with Ctrl+S doesn't save it either. If you close the tab, the browser asks first.</li>
     <li><b>Reset</b> starts over from the defaults, with new random Wi-Fi passwords.</li>
-    <li>The Light/Dark choice is the only thing remembered in your browser.</li>
+    <li>Your Light/Dark choice and the scroll-wheel zoom setting are the only things remembered in your browser.</li>
+  </ul>
+</section>
+
+<section class="card" id="guide-undo" tabindex="-1">
+  <h2>Undo and redo</h2>
+  <ul>
+    <li><b>↶ Undo</b> and <b>Redo ↷</b> in the header, or Ctrl+Z and Ctrl+Shift+Z (Ctrl+Y works too). On a Mac, use ⌘.</li>
+    <li>Undo covers your last 50 changes anywhere in the plan: fields, lists, the map, even Import plan and Reset. A short message says what was undone.</li>
+    <li>One drag is one step, and typing in a field is one step, saved when you leave the field. While you're typing, Ctrl+Z undoes letters in that field instead.</li>
+    <li>Zoom, pan, what's selected and the theme aren't changes to your network, so undo skips them.</li>
+    <li>The history stays in memory and is gone when you close the tab. It's never saved, because every step holds a copy of your passwords.</li>
   </ul>
 </section>
 
@@ -540,8 +633,23 @@ pre.out{background:var(--code);color:var(--codeInk);font:12px/1.5 var(--mono);pa
     <li>GL.iNet Flint 2 (GL-MT6000), router</li>
     <li>Zyxel NWA50AX Pro, access point, wired and mesh</li>
   </ul>
-  <p>Other devices work in principle through Read from device or Custom, and show as <i>Not yet tested</i> until someone reports a run. If you've used the planner on another model, open an issue on the project's GitHub page with the model, the OpenWrt version and the output of <code>ubus call system board; cat /etc/board.json</code> (no passwords in it). Never attach a script or a plan file: they contain your keys.</p>
-  <p>Potato Tornado is free and open source under GPL-3.0-or-later. Fixes and new presets are welcome as pull requests.</p>
+  <p>Other devices work in principle through Read from device or Custom, and show as <i>Not yet tested</i> until someone reports a run. If you've used the planner on another model, please <a href="#guide-report">report it</a>. Never attach a script or a plan file: they contain your keys.</p>
+  <p>Potato Tornado is free and open source under GPL-3.0-or-later. Fixes and new presets are welcome as pull requests on <a href="https://github.com/rkparallax/Potatotornado" target="_blank" rel="noopener noreferrer">the project's GitHub page</a>.</p>
+</section>
+
+<section class="card" id="guide-report" tabindex="-1">
+  <h2>Reporting a tested device or a problem</h2>
+  <h3>A tested device</h3>
+  <p>Press <b>Report a tested device</b> at the top of the Hardware section, or here: <button type="button" class="small" data-act="openReport">Report a tested device</button></p>
+  <ol>
+    <li>Tick the devices you ran the scripts on and fill in their OpenWrt version.</li>
+    <li>Mark what worked and what didn't. Add notes in your own words if something went wrong.</li>
+    <li>Read the message, then press <b>Copy</b> and paste it into a new issue, or press <b>Open issue on GitHub</b>, which opens the issue with the message filled in.</li>
+  </ol>
+  <p>The message holds hardware facts only: model, board name, OpenWrt and kernel version, port names, radios, and counts such as how many VLANs you used. It leaves out Wi-Fi names, the mesh ID and the mobility domain (your Wi-Fi broadcasts these, and public Wi-Fi maps can tie them to a street address), MAC and IP addresses, hostnames, device names, firewall settings, VPN details and your time zone. Your Wi-Fi country is left out unless you tick it. If your notes contain a Wi-Fi name, password, device name or other secret from your plan, the message can't be copied or posted until you remove it.</p>
+  <p>Posting an issue links your GitHub account to owning that hardware. That's fine for most people, but it's your call.</p>
+  <h3>A problem</h3>
+  <p>Open the <a href="https://github.com/rkparallax/Potatotornado/issues/new?template=bug-report.yml&amp;version=0.2.0" target="_blank" rel="noopener noreferrer">bug report form</a> on GitHub. Describe what you did and what happened in words, and include the error line if there was one. Don't paste a whole script, <code>uci show</code> output, a plan file or a screenshot that shows your Wi-Fi names.</p>
 </section>
 
 <section class="card" id="guide-glossary" tabindex="-1">
@@ -552,7 +660,9 @@ pre.out{background:var(--code);color:var(--codeInk);font:12px/1.5 var(--mono);pa
     <dt>DFS</dt><dd>5 GHz channels shared with radar. Usable, with a short wait at start-up.</dd>
     <dt>Mesh</dt><dd>A wireless link between the router and an AP that has no cable. Carries one network.</dd>
     <dt>OpenWrt</dt><dd>Free, open-source firmware for routers and access points.</dd>
+    <dt>Planned line</dt><dd>A dashed line on the map for something that isn't built yet. Ignored by scripts and checks.</dd>
     <dt>PVID</dt><dd>On a managed switch, the VLAN a port gives untagged traffic.</dd>
+    <dt>Roaming</dt><dd>A phone or laptop moving from one access point to another as you walk around.</dd>
     <dt>SSID</dt><dd>A Wi-Fi network's name.</dd>
     <dt>Tagged / untagged</dt><dd>Tagged traffic carries a VLAN number so several networks can share one cable. Untagged traffic has none, so ordinary devices understand it.</dd>
     <dt>Trunk</dt><dd>A port that carries one network untagged and the others tagged.</dd>
@@ -564,10 +674,13 @@ pre.out{background:var(--code);color:var(--codeInk);font:12px/1.5 var(--mono);pa
 
 </div>
 
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<dialog id="reportDlg" aria-labelledby="reportTitle"><div class="rhead"><h2 id="reportTitle">Report a tested device</h2></div><div class="rbody"></div></dialog>
+
 <footer class="titleblock">
   <div><b>PROJECT</b>Potato Tornado Home Network Planner</div>
-  <div><b>REPO</b><span class="mono">Potatotornado</span></div>
-  <div><b>VERSION · LICENSE</b>0.1.1 · GPL-3.0-or-later</div>
+  <div><b>REPO</b><a class="mono" href="https://github.com/rkparallax/Potatotornado" target="_blank" rel="noopener noreferrer">Potatotornado</a></div>
+  <div><b>VERSION · LICENSE</b>0.2.0 · GPL-3.0-or-later</div>
   <div><b>DRAWN BY</b>created by ParallaxPotato</div>
 </footer>
 
@@ -586,6 +699,15 @@ function randPass(len){
   let s = ""; for (const v of a) s += chars[v % chars.length];
   return s.replace(/(.{5})(?=.)/g, "$1-");
 }
+
+const PT_VERSION = "0.2.0";
+const REPO_URL = "https://github.com/rkparallax/Potatotornado";
+
+/* Wi-Fi "Plugged into" targets. "~" can't appear in a device name, so these never clash with one. */
+const WIFI = "~wifi", WIFI_ROAM = "~roam", WIFI_AP = "~ap:";
+const isWifiLink = to => typeof to === "string" && to.startsWith("~");
+const wifiApOf = to => typeof to === "string" && to.startsWith(WIFI_AP) ? to.slice(WIFI_AP.length) : "";
+const wifiLabel = to => to === WIFI ? "Wi-Fi" : to === WIFI_ROAM ? "Wi-Fi (roams between APs)" : wifiApOf(to) ? `Wi-Fi via ${wifiApOf(to)}` : to;
 
 /* ---------- hardware presets ----------
    Only devices someone has run these scripts on are marked tested. To add one, copy a row and fill in
@@ -612,12 +734,13 @@ function parseBoard(text){
     if (c === "{"){ if (depth === 0) start = i; depth++; }
     else if (c === "}" && depth > 0){ depth--; if (depth === 0){ try { objs.push(JSON.parse(t.slice(start, i + 1))); } catch (e) {} } }
   }
-  const r = { ok: false, board: "", model: "", release: "", lan: [], wan: "", bands: [], preset: null };
+  const r = { ok: false, board: "", model: "", release: "", kernel: "", lan: [], wan: "", bands: [], preset: null };
   for (const o of objs){
     if (o.board_name) r.board = o.board_name;
     if (typeof o.model === "string") r.model = o.model;
     if (o.model && typeof o.model === "object"){ if (o.model.id && !r.board) r.board = o.model.id; if (o.model.name && !r.model) r.model = o.model.name; }
     if (o.release && o.release.version) r.release = o.release.version;
+    if (typeof o.kernel === "string") r.kernel = o.kernel;
     const n = o.network || {};
     if (n.lan){ if (Array.isArray(n.lan.ports)) r.lan = n.lan.ports.slice(); else if (n.lan.device) r.lan = [n.lan.device]; }
     if (n.wan){ r.wan = n.wan.device || (Array.isArray(n.wan.ports) ? n.wan.ports[0] : "") || ""; }
@@ -635,7 +758,7 @@ function parseBoard(text){
 
 function defaultSpec(){
   return {
-    version: 2,
+    version: 3,
     hostname: "core-router",
     router: { model: "glinet,gl-mt6000", read: null, customLan: "lan1 lan2 lan3 lan4", customWan: "wan" },
     prefix: "10.10",
@@ -693,7 +816,8 @@ function defaultSpec(){
       { name: "pihole",   mac: "", vlan: 10, host: 53, link: { to: "", port: "" } },
       { name: "printer",  mac: "", vlan: 20, host: 30, link: { to: "", port: "" } }
     ],
-    map: { pos: {} },
+    others: { on: false, items: [] },
+    map: { pos: {}, bends: {}, planned: [], notes: [] },
     proton: { conf: "", bypass: "" },
     rules: [
       { on: false, name: "Example: server to one IoT device", src: "servers", dest: "iot", destIp: "10.10.30.40", port: "8080", proto: "tcp" }
@@ -727,6 +851,7 @@ const isManaged = sw => sw.type === "managed-web" || sw.type === "managed-openwr
 /* The port a thing plugs into, and what that port carries: { mode: access|trunk|unused|any, vlan, via } */
 function portCarries(spec, to, port, seen){
   seen = seen || new Set();
+  if (isWifiLink(to)) return { mode: "wifi", vlan: null, via: wifiLabel(to) };
   if (to === "router"){
     const p = spec.ports.find(x => x.name === port);
     return p ? { mode: p.mode, vlan: p.vlan, via: `router ${port}` } : null;
@@ -922,8 +1047,18 @@ function analyze(spec){
   }
   // Links: what plugs in where
   const plugged = {};
-  const linkCheck = (who, link, needTrunk) => {
+  const linkCheck = (who, link, needTrunk, needWifiOk) => {
     if (!link || !link.to) return null;
+    if (isWifiLink(link.to)){
+      if (!needWifiOk) { errors.push(`${who} can't use a Wi-Fi uplink. For an AP without a cable, set its Uplink to Mesh.`); return null; }
+      const apn = wifiApOf(link.to);
+      if (apn){
+        const ap = spec.aps.find(x => x.name === apn);
+        if (!ap) { errors.push(`${who} connects through ${apn}, which isn't an AP in this plan.`); return null; }
+        if (!ap.enabled) warnings.push(`${who} connects through ${apn}, which is turned off.`);
+      }
+      return { mode: "wifi", vlan: null, via: wifiLabel(link.to), ap: apn };
+    }
     if (link.to !== "router" && !swNames.has(link.to)) { errors.push(`${who} connects to "${link.to}", which isn't the router or a switch in this plan.`); return null; }
     const sw = (spec.switches || []).find(x => x.name === link.to);
     const managedOrRouter = link.to === "router" || (sw && isManaged(sw));
@@ -957,13 +1092,32 @@ function analyze(spec){
     if (!isManaged(sw) && feed.mode === "access" && byId[feed.vlan]) infos.push(`Switch ${sw.name} (unmanaged): everything plugged into it lands on VLAN ${feed.vlan} (${byId[feed.vlan].name}).`);
     if (!isManaged(sw) && feed.mode === "trunk") warnings.push(`Switch ${sw.name} (unmanaged) is on a trunk (${feed.via}). Devices on it land on VLAN ${feed.vlan}, and every tagged network also reaches every port. Fine for APs behind it; use an access port if only ordinary devices plug in.`);
   }
+  // a switch chain that leads back to itself
+  for (const sw of (spec.switches || [])){
+    let cur = sw, hops = 0;
+    while (cur && cur.link && cur.link.to && cur.link.to !== "router" && hops < 64){
+      cur = (spec.switches || []).find(x => x.name === cur.link.to); hops++;
+      if (cur === sw){ errors.push(`Switch ${sw.name} connects back to itself through other switches. That's a loop: each switch needs one path towards the router.`); break; }
+    }
+  }
+  let wifiMacs = 0;
   for (const l of spec.leases){
-    const feed = linkCheck(l.name, l.link, false);
+    const feed = linkCheck(l.name, l.link, false, true);
+    if (feed && feed.mode === "wifi"){
+      const v = byId[l.vlan];
+      if (v && (!v.ssid || !v.wifiOn)) warnings.push(`${l.name} is set to ${feed.via}, but VLAN ${l.vlan} (${v.name}) has no Wi-Fi network turned on.`);
+      const ap = feed.ap ? spec.aps.find(x => x.name === feed.ap) : null;
+      if (ap && isMesh(ap) && ap.meshVlan !== l.vlan) warnings.push(`${l.name} connects through ${ap.name}, but a meshed AP only serves VLAN ${ap.meshVlan}.`);
+      if (l.mac) wifiMacs++;
+      continue;
+    }
     if (!feed || !feed.vlan) continue;
     if (feed.mode === "trunk" || feed.mode === "access"){
       if (feed.vlan !== l.vlan) warnings.push(`${l.name} is plugged into ${feed.via}, which puts it on VLAN ${feed.vlan}, but its reservation is on VLAN ${l.vlan}. It will get an address from VLAN ${feed.vlan} instead.`);
     }
   }
+
+  if (wifiMacs) infos.push(`Wi-Fi reservations: phones, tablets and laptops use a random "private" MAC address on each network by default. Turn that off for your network on the device, or its reservation won't match.`);
 
   const radios = [];
   if (spec.routerRadio.on) radios.push(["router", spec.routerRadio.ch2, spec.routerRadio.ch5]);
@@ -994,7 +1148,7 @@ function analyze(spec){
 function header(lines, title, a){
   lines.push("#!/bin/sh",
     `# ${title}`,
-    `# Generated ${new Date().toISOString().replace("T"," ").slice(0,16)} UTC by Potato Tornado Home Network Planner.`,
+    `# Generated ${new Date().toISOString().replace("T"," ").slice(0,16)} UTC by Potato Tornado Home Network Planner v${PT_VERSION}.`,
     "# Contains Wi-Fi passwords" + (a.usesProton ? " and a VPN private key" : "") + ": delete it from /tmp and your Downloads when you're done.",
     "#",
     "#   sh SCRIPT --dry-run   shows what would change (saved to /tmp/netplan-dryrun.txt), applies nothing",
@@ -1506,7 +1660,7 @@ function genSwitchTable(spec, a, sw){
   const ports = (sw.ports || []);
   const used = spec.vlans.filter(v => ports.some(p => p.mode === "trunk" || (p.mode === "access" && p.vlan === v.id)));
   P(`VLAN SETUP FOR ${sw.name.toUpperCase()} (managed switch, set up in its own web page)`);
-  P(`Generated ${new Date().toISOString().replace("T"," ").slice(0,16)} UTC by Potato Tornado Home Network Planner.`);
+  P(`Generated ${new Date().toISOString().replace("T"," ").slice(0,16)} UTC by Potato Tornado Home Network Planner v${PT_VERSION}.`);
   P("");
   P("1. Management address (usually under System > IP settings). Set it before the VLANs so you keep access:");
   P(`   Address ${ip(spec, mg.id, sw.host)}   Mask 255.255.255.0   Gateway ${gw(spec, mg)}   DNS ${gw(spec, mg)}`);
@@ -1767,7 +1921,7 @@ function generateAll(spec){
   return out;
 }
 
-if (typeof module !== "undefined") module.exports = { defaultSpec, generateAll, analyze, parseProton, parseBoard, PRESETS, deviceInfo, portCarries, SWITCH_TYPES };
+if (typeof module !== "undefined") module.exports = { defaultSpec, generateAll, analyze, parseProton, parseBoard, PRESETS, deviceInfo, portCarries, SWITCH_TYPES, PT_VERSION, WIFI, WIFI_ROAM, WIFI_AP };
 
 </script>
 <script id="info">
@@ -1778,7 +1932,8 @@ const INFO = {
   header: { t: "Saving and themes", g: "saving", b: "Export plan saves everything to a file you keep. Import plan loads it back. Nothing is stored in the browser except your Light/Dark choice." },
   start: { t: "How this tool works", g: "start", b: "Fill in the plan from top to bottom. The checks at the bottom catch mistakes, then you download one script per device plus a runbook with the steps in order." },
   hardware: { t: "Hardware", g: "hardware", b: "Tell the planner what each device is. Pick a tested model, read the ports straight from the device, or type them in yourself." },
-  map: { t: "Network map", g: "map", b: "A drawing of the plan: what plugs into what, on which port, carrying which networks. Drag boxes to tidy it. Add switches and devices here too." },
+  map: { t: "Network map", g: "map", b: "A drawing of the plan: what plugs into what, on which port, carrying which networks. Click anything to edit it, drag boxes to arrange them, and connect boxes by dragging the round handle." },
+  undo: { t: "Undo and redo", g: "undo", b: "Steps back through your last 50 changes anywhere in the plan, map included (Ctrl+Z, Ctrl+Shift+Z). Zoom, selection and theme aren't changes, so they're skipped." },
   general: { t: "General settings", g: "general", b: "Settings that apply to the whole network: names, address prefix, DNS, time and the router's own Wi-Fi." },
   vlans: { t: "VLANs and Wi-Fi", g: "vlans", b: "Each VLAN is a separate network with its own addresses and firewall zone. Give one a Wi-Fi name (SSID) to broadcast it." },
   ports: { t: "Router ports", g: "ports", b: "What each of the router's LAN ports carries: one network (access), all of them (trunk), or nothing (unused)." },
@@ -1805,7 +1960,8 @@ const INFO = {
   apMgmtTagged: { t: "Mgmt tagged", g: "aps", b: "Tick this only when the port feeding the AP sends a different VLAN untagged, so the AP must find management as a tagged VLAN." },
   apCh: { t: "Channels", g: "channels", b: "Give neighbouring radios different channels. On 2.4 GHz use only 1, 6 or 11. 5 GHz channels 52–144 are DFS (radar) channels: fine, with a short wait at start-up." },
   apOn: { t: "On", g: "aps", b: "Turned-off APs stay in the plan but get no script." },
-  link: { t: "Plugged into", g: "map", b: "Which device and port the cable goes to. The map draws it, and the checks make sure that port carries the right networks." },
+  link: { t: "Plugged into", g: "map", b: "Which device and port the cable goes to, or Wi-Fi for wireless devices. The map draws it, and the checks make sure that port carries the right networks." },
+  cableNote: { t: "Cable note", g: "map", b: "A short label for this cable, such as \"Cat6, wall jack 3\". It shows on the map and in exports, and never goes into scripts." },
 
   // switches
   switches: { t: "Switches", g: "switches", b: "Managed switches can put each port on its own network. Unmanaged switches can't: everything on them shares whatever the port feeding them carries." },
@@ -1880,9 +2036,20 @@ const INFO = {
   ruleProto: { t: "Protocol", g: "rules", b: "TCP for most services, UDP for things like game servers and some streaming, or both." },
 
   // map
-  mapAdd: { t: "Add to map", g: "map", b: "Adds a switch, AP or device to the plan and cables it to the port you pick. The Hardware and reservations sections update to match." },
+  mapAdd: { t: "Add to map", g: "map", b: "Adds a switch, AP, reserved device, visual-only device or note box. Switches, APs and devices also appear in their sections, cabled to the port you pick." },
+  wheelZoom: { t: "Scroll wheel zooms map", g: "map", b: "Off: Ctrl+scroll zooms and plain scrolling moves the page. On: plain scrolling over the map zooms it. Remembered in this browser." },
+  drawMode: { t: "What connecting draws", g: "map", b: "Network cable: a real connection, checked and used by the scripts. Planned line: a dashed note-to-self, such as a future cable run, ignored by scripts and checks." },
+  connect: { t: "Connect", g: "map", b: "Select two boxes (Shift+click the second), then press Connect. Or drag the round handle on a selected box onto another box." },
+  plannedLine: { t: "Planned line", g: "planned", b: "A dashed line for things that aren't real yet. It can join any two boxes, take bends and a label, and appears in exports on its own layer." },
+  noteBox: { t: "Note box", g: "planned", b: "A text box for the map, such as \"Future switch\", with an optional icon. Join it to other boxes with planned lines. Tick the box to list it under Other devices too." },
   mapExport: { t: "Export the map", g: "export", b: "PNG is a picture. SVG and DXF keep exact coordinates, with boxes, lines and labels on separate layers, for CAD or any drawing program." },
   mapTidy: { t: "Tidy layout", g: "map", b: "Puts every box back in its automatic position. Boxes you dragged forget where you put them." },
+
+  // other devices + report
+  others: { t: "Other devices", g: "others", b: "PCs, phones, TVs and the like, drawn on the map for reference. They don't get a reserved address and never go into the scripts. Off by default." },
+  otherType: { t: "Device type", g: "others", b: "Sets the icon on the map. Choose Other to type your own type name." },
+  reserveOther: { t: "Reserve", g: "others", b: "Moves this device to DHCP reservations so it gets a fixed address. Add its MAC there." },
+  report: { t: "Report a tested device", g: "report", b: "Builds a message for the project's GitHub page from hardware facts only (model, board, OpenWrt version, ports, what worked). You see it all before anything leaves the page." },
 
   // outputs
   addressPlan: { t: "Address plan", g: "outputs", b: "Every network, pool and fixed address in one table, plus a CSV for bookmarks and your password manager." },
@@ -1933,6 +2100,42 @@ document.addEventListener("keydown", e => { if (e.key === "Escape" && popEl) clo
 window.addEventListener("resize", () => closePop());
 
 </script>
+<script id="info2">
+"use strict";
+/* Small line icons for map boxes (24×24, drawn with the box's ink colour). Original drawings for this project. */
+const ICONS = {
+  modem:     '<rect x="3" y="9" width="18" height="8" rx="1.5"/><path d="M7 13h.01M10 13h.01M13 13h.01"/><path d="M8 9 6 4M16 9l2-5"/>',
+  router:    '<rect x="3" y="12" width="18" height="7" rx="1.5"/><path d="M7 15.5h.01M10 15.5h.01"/><path d="M7 12V6M17 12V6"/><path d="M14 15.5h4"/>',
+  switch:    '<rect x="2.5" y="8" width="19" height="8" rx="1.5"/><path d="M5.5 11h2v2h-2zM9.5 11h2v2h-2zM13.5 11h2v2h-2zM17.5 11h1"/>',
+  unmanaged: '<rect x="2.5" y="8" width="19" height="8" rx="1.5" stroke-dasharray="3 2"/><path d="M5.5 11h2v2h-2zM9.5 11h2v2h-2zM13.5 11h2v2h-2z"/>',
+  ap:        '<circle cx="12" cy="16" r="2.2"/><path d="M8.2 12.4a5.4 5.4 0 0 1 7.6 0M5.4 9.6a9.4 9.4 0 0 1 13.2 0"/><path d="M8 21h8"/>',
+  cloud:     '<path d="M7 18h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7.1 9.1 4.5 4.5 0 0 0 7 18z"/><path d="M10 14.5a3 3 0 0 1 4 0"/>',
+  device:    '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/>',
+  pc:        '<rect x="2.5" y="5" width="12" height="9" rx="1"/><path d="M6 18h5M8.5 14v4"/><rect x="16.5" y="4" width="5" height="16" rx="1"/><path d="M19 8h.01"/>',
+  laptop:    '<rect x="5" y="5" width="14" height="10" rx="1"/><path d="M2.5 18.5h19l-2-3.5h-15z"/>',
+  phone:     '<rect x="7.5" y="2.5" width="9" height="19" rx="2"/><path d="M11 18.5h2"/>',
+  tablet:    '<rect x="4.5" y="3" width="15" height="18" rx="2"/><path d="M11 18h2"/>',
+  tv:        '<rect x="2.5" y="4.5" width="19" height="12" rx="1.5"/><path d="M8 20.5h8M12 16.5v4"/>',
+  console:   '<path d="M7 8h10a4 4 0 0 1 4 4.3l-.4 3.5a2.6 2.6 0 0 1-4.5 1.4L14.5 15h-5l-1.6 2.2a2.6 2.6 0 0 1-4.5-1.4L3 12.3A4 4 0 0 1 7 8z"/><path d="M7.5 11v3M6 12.5h3M15.5 12h.01M17.5 13.5h.01"/>',
+  camera:    '<rect x="3" y="7" width="13" height="9" rx="1.5"/><path d="m16 10 5-2.5v8L16 13"/><path d="M6 20h7M9.5 16v4"/>',
+  printer:   '<path d="M7 9V3.5h10V9"/><rect x="3" y="9" width="18" height="8" rx="1.5"/><path d="M7 14h10v6.5H7z"/>',
+  smart:     '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z"/>',
+  room:      '<path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>',
+  other:     '<rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M8 12h.01M12 12h.01M16 12h.01"/>',
+  note:      '<path d="M5 3.5h10l4 4v13H5z"/><path d="M15 3.5v4h4M8 12h8M8 15.5h6"/>'
+};
+const OTHER_TYPES = [["pc", "PC"], ["laptop", "Laptop"], ["phone", "Phone"], ["tablet", "Tablet"], ["tv", "TV"], ["console", "Game console"], ["camera", "Camera"], ["printer", "Printer"], ["smart", "Smart-home device"], ["other", "Other (type your own)"]];
+const NOTE_ICONS = [["switch", "Switch"], ["ap", "Access point"], ["router", "Router"], ["room", "Room or area"], ["device", "Device"], ["", "None"]];
+function iconSvg(name, size, x, y){
+  const p = ICONS[name]; if (!p) return "";
+  return `<svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+}
+function iconHtml(name, size = 18){
+  const p = ICONS[name]; if (!p) return "";
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-4px">${p}</svg>`;
+}
+
+</script>
 <script id="ui">
 "use strict";
 let spec = normalize(defaultSpec());
@@ -1948,7 +2151,12 @@ function normalize(s){
   const d = defaultSpec();
   s.router = Object.assign({ model: "glinet,gl-mt6000", read: null, customLan: "", customWan: "wan" }, s.router || {});
   s.switches = Array.isArray(s.switches) ? s.switches : [];
-  s.map = s.map && s.map.pos ? s.map : { pos: {} };
+  s.map = s.map && typeof s.map === "object" ? s.map : {};
+  s.map.pos = s.map.pos || {}; s.map.bends = s.map.bends || {};
+  s.map.planned = Array.isArray(s.map.planned) ? s.map.planned : [];
+  s.map.notes = Array.isArray(s.map.notes) ? s.map.notes : [];
+  s.others = s.others && Array.isArray(s.others.items) ? s.others : { on: false, items: [] };
+  for (const o of s.others.items){ if (!o.link) o.link = { to: "", port: "" }; if (!("vlan" in o)) o.vlan = null; }
   for (const ap of s.aps || []){
     if (!ap.uplink) ap.uplink = "wired";
     if (!ap.meshVlan) ap.meshVlan = 20;
@@ -1964,7 +2172,7 @@ function normalize(s){
   }
   if (!s.meshKey) s.meshKey = d.meshKey;
   if (!s.meshId) s.meshId = d.meshId;
-  s.version = 2;
+  s.version = 3;
   return s;
 }
 
@@ -2013,8 +2221,9 @@ function nextHost(vlanId, from = 2){
   }
   return 254;
 }
+function allNames(){ return new Set(["router", "modem", ...spec.aps.map(a => a.name), ...spec.switches.map(s => s.name), ...spec.leases.map(l => l.name), ...spec.others.items.map(o => o.name)]); }
 function uniqueName(base){
-  const names = new Set(["router", ...spec.aps.map(a => a.name), ...spec.switches.map(s => s.name), ...spec.leases.map(l => l.name)]);
+  const names = allNames();
   let n = 1; while (names.has(`${base}-${n}`)) n++;
   return `${base}-${n}`;
 }
@@ -2025,12 +2234,18 @@ function portChoices(to){
   if (sw && isManaged(sw)) return sw.ports.map(p => [p.name, `port ${p.name} · ${p.mode === "trunk" ? "trunk" : p.mode === "unused" ? "unused" : "VLAN " + p.vlan}`]);
   return [];
 }
-function linkFields(path, selfName){
+function linkTargets(selfName, wifi){
+  const t = [["", "Not set"], ["router", "router"]].concat(spec.switches.filter(s => s.name !== selfName).map(s => [s.name, s.name + (isManaged(s) ? "" : " (unmanaged)")]));
+  if (wifi) t.push([WIFI, "Wi-Fi"], [WIFI_ROAM, "Wi-Fi (roams between APs)"], ...spec.aps.filter(a => a.enabled).map(a => [WIFI_AP + a.name, "Wi-Fi via " + a.name]));
+  return t;
+}
+function linkFields(path, selfName, wifi){
   const link = getPath(spec, path);
-  const targets = [["", "Not set"], ["router", "router"]].concat(spec.switches.filter(s => s.name !== selfName).map(s => [s.name, s.name + (isManaged(s) ? "" : " (unmanaged)")]));
+  const targets = linkTargets(selfName, wifi);
+  if (link.to && !targets.some(([v]) => v === link.to)) targets.push([link.to, link.to + " (missing)"]);
   const pc = portChoices(link.to);
   const portHtml = link.to && pc.length ? sel(path + ".port", pc, "text", 'data-rerender="1"')
-    : `<select disabled><option>${link.to ? "any port" : "—"}</option></select>`;
+    : `<select disabled><option>${isWifiLink(link.to) ? "wireless" : link.to ? "any port" : "—"}</option></select>`;
   return `<div class="pw">${sel(path + ".to", targets, "text", 'data-rerender="1" aria-label="Plugged into device"')}${portHtml.replace("<select ", '<select aria-label="Port" ')}</div>`;
 }
 function whoIsOn(to, port){
@@ -2038,6 +2253,7 @@ function whoIsOn(to, port){
   for (const a of spec.aps) if (a.enabled && !isMesh(a) && a.link && a.link.to === to && a.link.port === port) out.push(a.name);
   for (const s of spec.switches) if (s.link && s.link.to === to && s.link.port === port) out.push(s.name);
   for (const l of spec.leases) if (l.link && l.link.to === to && l.link.port === port) out.push(l.name);
+  if (spec.others.on) for (const o of spec.others.items) if (o.link && o.link.to === to && o.link.port === port) out.push(o.name);
   return out;
 }
 
@@ -2148,7 +2364,7 @@ function renderHardware(){
     </div>`;
   }).join("");
 
-  $("secHardware").innerHTML = `<h2>Hardware ${ib("hardware")}</h2>
+  $("secHardware").innerHTML = `<div class="row-head"><h2>Hardware ${ib("hardware")}</h2><div style="display:flex;gap:6px;align-items:center"><button type="button" class="small" data-act="openReport">Report a tested device</button>${ib("report")}</div></div>
     <p class="help">Pick each device from the list, or read it straight from the device. The ports, the map, the checks and the runbook all follow what you set here.</p>
     ${routerHtml}
     <div class="sub"><div class="row-head"><h3>Switches <span class="badge new">NEW</span> ${ib("switches")}</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="small" data-act="addSwitch" data-type="managed-web">+ Managed switch</button><button type="button" class="small" data-act="addSwitch" data-type="unmanaged">+ Unmanaged switch</button></div></div>
@@ -2252,7 +2468,7 @@ function renderPorts(){
 
 function renderLeases(){
   $("secLeases").innerHTML = `<h2>DHCP reservations ${ib("leases")}</h2>
-    <p class="help">Matched by MAC, so the device doesn't need to be connected yet. Rows without a MAC are skipped until you fill one in. Devices you plug in show on the map.</p>
+    <p class="help">Matched by MAC, so the device doesn't need to be connected yet. Rows without a MAC are skipped until you fill one in. Devices with a "Plugged into" setting, wired or Wi-Fi, show on the map.</p>
     <div class="tw"><table class="t" style="min-width:900px"><thead><tr><th scope="col" style="width:16%">Name ${ib("leaseName")}</th><th scope="col" style="width:19%">MAC ${ib("leaseMac")}</th><th scope="col" style="width:15%">VLAN ${ib("leaseVlan")}</th><th scope="col" style="width:9%">Host ${ib("leaseHost")}</th><th scope="col" style="width:12%">Address</th><th scope="col" style="width:24%">Plugged into ${ib("link")}</th><th scope="col" style="width:5%"><span class="muted">Remove</span></th></tr></thead><tbody>
     ${spec.leases.map((l, i) => `<tr>
       <td>${inp(`leases.${i}.name`, "text", 'data-rerender="1" aria-label="Name"')}</td>
@@ -2260,9 +2476,31 @@ function renderLeases(){
       <td>${sel(`leases.${i}.vlan`, vlanOpts(), "int", 'data-rerender="1" aria-label="VLAN"')}</td>
       <td>${inp(`leases.${i}.host`, "int", 'min="2" max="254" data-rerender="1" aria-label="Host number"')}</td>
       <td class="ip">${esc(spec.prefix)}.${esc(l.vlan)}.${esc(l.host)}</td>
-      <td>${linkFields(`leases.${i}.link`, "")}</td>
+      <td>${linkFields(`leases.${i}.link`, "", true)}</td>
       <td><button type="button" class="small del" data-act="delLease" data-i="${i}" aria-label="Remove ${esc(l.name)}">×</button></td></tr>`).join("")}
     </tbody></table></div><button type="button" class="small" data-act="addLease" style="margin-top:10px">+ Reservation</button>`;
+}
+
+function renderOthers(){
+  const o = spec.others;
+  const notes = spec.map.notes.filter(n => n.inList);
+  let body = "";
+  if (o.on){
+    body = `<div class="tw"><table class="t" style="min-width:980px"><thead><tr><th scope="col" style="width:15%">Name</th><th scope="col" style="width:20%">Type ${ib("otherType")}</th><th scope="col" style="width:14%">Network</th><th scope="col" style="width:24%">Plugged into ${ib("link")}</th><th scope="col" style="width:15%">Note</th><th scope="col" style="width:8%"><span class="muted">Reserve</span> ${ib("reserveOther")}</th><th scope="col" style="width:4%"><span class="muted">Remove</span></th></tr></thead><tbody>
+    ${o.items.map((d, i) => `<tr>
+      <td>${inp(`others.items.${i}.name`, "text", 'data-rerender="1" aria-label="Name"')}</td>
+      <td><div style="display:flex;flex-direction:column;gap:4px">${sel(`others.items.${i}.type`, OTHER_TYPES, "text", 'data-rerender="1" aria-label="Type"')}${d.type === "other" ? inp(`others.items.${i}.custom`, "text", 'placeholder="Your type name" aria-label="Your type name" data-rerender="1"') : ""}</div></td>
+      <td>${sel(`others.items.${i}.vlan`, [["", "Not set"]].concat(vlanOpts()), "intOrNull", 'aria-label="Network" data-rerender="1"')}</td>
+      <td>${linkFields(`others.items.${i}.link`, "", true)}</td>
+      <td>${inp(`others.items.${i}.note`, "text", 'aria-label="Note"')}</td>
+      <td><button type="button" class="small" data-act="reserveOther" data-i="${i}" aria-label="Give ${esc(d.name)} a reserved address">Reserve</button></td>
+      <td><button type="button" class="small del" data-act="delOther" data-i="${i}" aria-label="Remove ${esc(d.name)}">×</button></td></tr>`).join("")}
+    </tbody></table></div>${o.items.length ? "" : `<p class="help">No devices yet.</p>`}<button type="button" class="small" data-act="addOther" style="margin-top:10px">+ Device</button>`;
+  }
+  const noteList = notes.length ? `<div class="sub"><h3>Note boxes in this list ${ib("noteBox")}</h3><ul style="margin:0;padding-left:20px">${notes.map(n => `<li>${iconHtml(n.icon || "note", 16)} ${esc(n.text.split("\n")[0] || "(empty note)")} <button type="button" class="small" data-act="noteUnlist" data-id="${esc(n.id)}">Remove from list</button></li>`).join("")}</ul></div>` : "";
+  $("secOthers").innerHTML = `<h2>Other devices <span class="badge new">NEW</span> ${ib("others")}</h2>
+    <p class="help">PCs, phones, TVs and the like, for the map only. They don't get a reserved address and never go into the scripts. Press Reserve to turn one into a DHCP reservation.</p>
+    <div class="checks" style="margin-top:0">${chk("others.on", "<b>Show other devices</b> here and on the map", "", 'data-rerender="1"')}</div>${body}${noteList}`;
 }
 
 function renderProton(){
@@ -2295,7 +2533,7 @@ function fillInfoSlots(){ document.querySelectorAll("[data-info-slot]").forEach(
 function renderAll(){
   const y = window.scrollY;
   closePop();
-  renderStart(); renderHardware(); renderMapCard(); renderGeneral(); renderVlans(); renderPorts(); renderLeases(); renderProton(); renderRules();
+  renderStart(); renderHardware(); renderMapCard(); renderGeneral(); renderVlans(); renderPorts(); renderLeases(); renderOthers(); renderProton(); renderRules();
   regen();
   window.scrollTo(0, y);
 }
@@ -2394,9 +2632,16 @@ function setSwitchCount(sw, n){
   sw.ports = Array.from({ length: n }, (_, k) => old.find(p => p.name === String(k + 1)) || { name: String(k + 1), mode: "access", vlan: lanVlanId() });
   if (!sw.ports.some(p => p.name === sw.uplinkPort)){ sw.uplinkPort = String(n); sw.ports[n - 1].mode = "trunk"; sw.ports[n - 1].vlan = spec.mgmtVlan; }
 }
+function linkHolders(){ return [...spec.aps, ...spec.switches, ...spec.leases, ...spec.others.items]; }
 function renameEverywhere(oldName, newName){
-  for (const x of [...spec.aps, ...spec.switches, ...spec.leases]) if (x.link && x.link.to === oldName) x.link.to = newName;
+  for (const x of linkHolders()){
+    if (!x.link) continue;
+    if (x.link.to === oldName) x.link.to = newName;
+    else if (x.link.to === WIFI_AP + oldName) x.link.to = newName ? WIFI_AP + newName : "";
+    if (!x.link.to) x.link.port = "";
+  }
 }
+const PREFIX = { aps: "ap:", switches: "sw:", leases: "dev:", others: "oth:" };
 function newSwitch(type, link){
   const sw = { name: uniqueName(type === "unmanaged" ? "switch" : "sw"), type, host: nextHost(spec.mgmtVlan, 10), model: "custom", read: null, customLan: "", uplinkPort: "", link: link || { to: "", port: "" }, ports: [] };
   if (type === "managed-web") setSwitchCount(sw, 8);
@@ -2420,6 +2665,7 @@ document.addEventListener("input", e => {
   if (el.dataset.k){
     let v = el.dataset.t === "bool" ? el.checked : el.value;
     if (el.dataset.t === "int") v = el.value === "" ? NaN : parseInt(el.value, 10);
+    if (el.dataset.t === "intOrNull") v = el.value === "" ? null : parseInt(el.value, 10);
     const k = el.dataset.k;
     const prev = getPath(spec, k);
     setPath(spec, k, v);
@@ -2427,11 +2673,13 @@ document.addEventListener("input", e => {
       for (const o of spec.vlans) o.reach = o.reach.map(r => r === prev ? v : r);
       for (const r of spec.rules){ if (r.src === prev) r.src = v; if (r.dest === prev) r.dest = v; }
     }
-    if (/^(aps|switches|leases)\.\d+\.name$/.test(k) && prev !== v) renameEverywhere(prev, v);
+    let mm;
+    if ((mm = k.match(/^(aps|switches|leases)\.\d+\.name$/)) && prev !== v){ renameEverywhere(prev, v); renameNode(PREFIX[mm[1]], prev, v); }
+    if (/^others\.items\.\d+\.name$/.test(k) && prev !== v) renameNode("oth:", prev, v);
     if (/^switches\.\d+\.ports\.\d+\.name$/.test(k)){
       const sw = spec.switches[+k.split(".")[1]];
       if (sw.uplinkPort === prev) sw.uplinkPort = v;
-      for (const x of [...spec.aps, ...spec.switches, ...spec.leases]) if (x.link && x.link.to === sw.name && x.link.port === prev) x.link.port = v;
+      for (const x of linkHolders()) if (x.link && x.link.to === sw.name && x.link.port === prev) x.link.port = v;
     }
     regen();
   } else if (el.dataset.reach !== undefined){
@@ -2444,7 +2692,8 @@ document.addEventListener("input", e => {
 document.addEventListener("change", e => {
   const el = e.target;
   if (el.dataset.add !== undefined) return;
-  if (el.dataset.swcount !== undefined){ setSwitchCount(spec.switches[+el.dataset.swcount], parseInt(el.value, 10)); renderAll(); return; }
+  if (el.dataset.swcount !== undefined){ const sw = spec.switches[+el.dataset.swcount]; setSwitchCount(sw, parseInt(el.value, 10)); commit(`${sw.name}: number of ports`); renderAll(); return; }
+  if (el.dataset.reach !== undefined){ commit(labelFor(el)); return; }
   if (!el.dataset.k) return;
   const k = el.dataset.k;
   if (/^vlans\.\d+\.id$/.test(k)){
@@ -2471,11 +2720,14 @@ document.addEventListener("change", e => {
     if (sw.type === "managed-openwrt"){ if (!sw.customLan) sw.customLan = sw.ports.map(p => p.name).join(" ") || "lan1 lan2 lan3 lan4"; syncSwitchPorts(sw); }
     if (isManaged(sw) && !(sw.host >= 2)) sw.host = nextHost(spec.mgmtVlan, 10);
   }
-  if ((m = k.match(/^(aps|switches|leases)\.(\d+)\.link\.to$/))){
-    const x = spec[m[1]][+m[2]], pc = portChoices(x.link.to);
+  if ((m = k.match(/^(aps|switches|leases|others\.items)\.(\d+)\.link\.to$/))){
+    const x = getPath(spec, `${m[1]}.${m[2]}`), pc = portChoices(x.link.to);
+    const id = (m[1] === "others.items" ? "oth:" : PREFIX[m[1]]) + x.name;
+    if (spec.map.bends[id]) delete spec.map.bends[id];
     const free = pc.find(([n]) => !whoIsOn(x.link.to, n).filter(w => w !== x.name).length);
     x.link.port = pc.length ? (free || pc[0])[0] : "";
   }
+  commit(labelFor(el));
   if (el.dataset.rerender) renderAll();
 });
 document.addEventListener("click", e => {
@@ -2486,39 +2738,58 @@ document.addEventListener("click", e => {
   if (b.dataset.copy){ navigator.clipboard.writeText(textFor(b.dataset.copy)).then(() => flash(b, "Copied")); return; }
   if (b.dataset.copytext){ navigator.clipboard.writeText(b.dataset.copytext).then(() => flash(b, "Copied")); return; }
   const act = b.dataset.act; if (!act) return;
+  if (act === "undo"){ undo(); return; }
+  if (act === "redo"){ redo(); return; }
+  if (act === "openReport"){ openReport(); return; }
   const i = +b.dataset.i;
+  let label = "";
   const used = new Set(spec.vlans.map(v => v.id));
   switch (act){
-    case "regenMd": spec.mobilityDomain = randHex(4); break;
+    case "regenMd": spec.mobilityDomain = randHex(4); label = "new mobility domain"; break;
     case "showPw": { const x = b.parentElement.querySelector("input"); x.type = x.type === "password" ? "text" : "password"; b.textContent = x.type === "password" ? "Show" : "Hide"; return; }
-    case "genPw": spec.vlans[i].psk = randPass(20); break;
+    case "genPw": spec.vlans[i].psk = randPass(20); label = `VLAN ${spec.vlans[i].id}: new Wi-Fi password`; break;
     case "readDevice": { const t = b.dataset.target; const r = reads[t] || {}; r.result = parseBoard(r.text || ""); reads[t] = r; break; }
     case "useRead": {
       const t = b.dataset.target, res = (reads[t] || {}).result;
       if (!res || !res.ok) return;
-      const keep = { board: res.board, model: res.model, release: res.release, lan: res.lan, wan: res.wan, bands: res.bands, preset: res.preset ? { id: res.preset.id, tested: res.preset.tested } : null };
+      const keep = { board: res.board, model: res.model, release: res.release, kernel: res.kernel || "", lan: res.lan, wan: res.wan, bands: res.bands, preset: res.preset ? { id: res.preset.id, tested: res.preset.tested } : null };
+      label = "used ports read from " + (res.model || res.board);
       if (t === "router"){ spec.router.read = keep; spec.router.model = "read"; syncRouterPorts(); }
       else if (t.startsWith("ap:")){ const ap = spec.aps[+t.slice(3)]; ap.read = keep; ap.model = "read"; ap.port = res.lan[0]; }
       else if (t.startsWith("sw:")){ const sw = spec.switches[+t.slice(3)]; sw.read = keep; sw.model = "read"; syncSwitchPorts(sw); }
       delete reads[t];
       break;
     }
-    case "addVlan": { let id = 70; while (used.has(id)) id += 10; spec.vlans.push({ id, name: "vlan" + id, label: "", internet: "wan", dns: "pihole", blockDns: false, admin: false, reach: [], dhcp: true, poolStart: 150, poolEnd: 230, lease: "24h", ssid: "", psk: randPass(20), sec: "sae-mixed", bands: "both", wifiOn: false, isolate: false, roaming: true }); break; }
-    case "delVlan": { const n = spec.vlans[i].name; if (!confirm(`Remove VLAN ${spec.vlans[i].id} (${n})?`)) return; spec.vlans.splice(i, 1); for (const o of spec.vlans) o.reach = o.reach.filter(r => r !== n); break; }
-    case "addAp": spec.aps.push(newAp()); break;
-    case "delAp": { const n = spec.aps[i].name; spec.aps.splice(i, 1); delete spec.map.pos["ap:" + n]; break; }
-    case "addSwitch": spec.switches.push(newSwitch(b.dataset.type)); break;
-    case "delSwitch": { const n = spec.switches[i].name; if (!confirm(`Remove ${n}? Anything plugged into it becomes unconnected.`)) return; spec.switches.splice(i, 1); renameEverywhere(n, ""); for (const x of [...spec.aps, ...spec.switches, ...spec.leases]) if (x.link && !x.link.to) x.link.port = ""; delete spec.map.pos["sw:" + n]; break; }
-    case "addLease": { const vid = lanVlanId(); spec.leases.push({ name: uniqueName("device"), mac: "", vlan: vid, host: nextHost(vid, 20), link: { to: "", port: "" } }); break; }
-    case "delLease": { const n = spec.leases[i].name; spec.leases.splice(i, 1); delete spec.map.pos["dev:" + n]; break; }
-    case "addRule": spec.rules.push({ on: true, name: "New rule", src: "lan", dest: "servers", destIp: "", port: "", proto: "tcp" }); break;
-    case "delRule": spec.rules.splice(i, 1); break;
+    case "addVlan": { let id = 70; while (used.has(id)) id += 10; label = `added VLAN ${id}`; spec.vlans.push({ id, name: "vlan" + id, label: "", internet: "wan", dns: "pihole", blockDns: false, admin: false, reach: [], dhcp: true, poolStart: 150, poolEnd: 230, lease: "24h", ssid: "", psk: randPass(20), sec: "sae-mixed", bands: "both", wifiOn: false, isolate: false, roaming: true }); break; }
+    case "delVlan": { const n = spec.vlans[i].name; if (!confirm(`Remove VLAN ${spec.vlans[i].id} (${n})?`)) return; spec.vlans.splice(i, 1); for (const o of spec.vlans) o.reach = o.reach.filter(r => r !== n); label = `removed VLAN ${n}`; break; }
+    case "addAp": { const ap = newAp(); spec.aps.push(ap); label = "added " + ap.name; break; }
+    case "delAp": { const n = spec.aps[i].name; spec.aps.splice(i, 1); renameEverywhere(n, ""); forgetNode("ap:" + n); label = "removed " + n; break; }
+    case "addSwitch": { const sw = newSwitch(b.dataset.type); spec.switches.push(sw); label = "added " + sw.name; break; }
+    case "delSwitch": { const n = spec.switches[i].name; if (!confirm(`Remove ${n}? Anything plugged into it becomes unconnected.`)) return; spec.switches.splice(i, 1); renameEverywhere(n, ""); forgetNode("sw:" + n); label = "removed " + n; break; }
+    case "addLease": { const vid = lanVlanId(); const n = uniqueName("device"); spec.leases.push({ name: n, mac: "", vlan: vid, host: nextHost(vid, 20), link: { to: "", port: "" } }); label = "added reservation " + n; break; }
+    case "delLease": { const n = spec.leases[i].name; spec.leases.splice(i, 1); forgetNode("dev:" + n); label = "removed " + n; break; }
+    case "addOther": { const n = uniqueName("device"); spec.others.items.push(newOther(n)); label = "added " + n; break; }
+    case "delOther": { const n = spec.others.items[i].name; spec.others.items.splice(i, 1); forgetNode("oth:" + n); label = "removed " + n; break; }
+    case "reserveOther": { const n = spec.others.items[i].name; reserveOther(i); label = n + ": gave it a reserved address"; toast(`${n} moved to DHCP reservations. Add its MAC there.`); break; }
+    case "noteUnlist": { const nb = spec.map.notes.find(x => x.id === b.dataset.id); if (nb) nb.inList = false; label = "note box: removed from list"; break; }
+    case "addRule": spec.rules.push({ on: true, name: "New rule", src: "lan", dest: "servers", destIp: "", port: "", proto: "tcp" }); label = "added a rule"; break;
+    case "delRule": label = "removed rule " + spec.rules[i].name; spec.rules.splice(i, 1); break;
     case "backToPlanner": location.hash = ""; return;
     default: return; // map actions are handled in map.js
   }
   e.preventDefault();
+  if (label) commit(label);
   renderAll();
 });
+function newOther(name, link){ return { name, type: "pc", custom: "", vlan: null, link: link || { to: "", port: "" }, note: "" }; }
+function reserveOther(i){
+  const o = spec.others.items[i];
+  const feed = o.link && o.link.to && !isWifiLink(o.link.to) ? portCarries(spec, o.link.to, o.link.port) : null;
+  const vid = o.vlan || (feed && feed.vlan) || lanVlanId();
+  spec.leases.push({ name: o.name, mac: "", vlan: vid, host: nextHost(vid, 20), link: Object.assign({}, o.link) });
+  spec.others.items.splice(i, 1);
+  renameNode("oth:", o.name, o.name, "dev:");
+}
 
 /* ---------- plan file ---------- */
 $("btnExport").onclick = () => {
@@ -2532,11 +2803,13 @@ $("fileImport").onchange = async e => {
     if (!s.vlans || !s.ports) throw new Error("this isn't a network plan file");
     spec = normalize(Object.assign(defaultSpec(), s));
     for (const k of Object.keys(reads)) delete reads[k];
+    if (typeof mapAfterRestore === "function") mapAfterRestore();
+    commit("imported " + f.name);
     renderAll();
   } catch (err) { alert("Couldn't load that file: " + err.message); }
   e.target.value = "";
 };
-$("btnReset").onclick = () => { if (confirm("Throw away the current plan and start from the defaults? (New random Wi-Fi passwords.)")) { spec = normalize(defaultSpec()); renderAll(); } };
+$("btnReset").onclick = () => { if (confirm("Start over from the defaults? (New random Wi-Fi passwords. You can undo this.)")) { spec = normalize(defaultSpec()); if (typeof mapAfterRestore === "function") mapAfterRestore(); commit("reset the plan"); renderAll(); } };
 window.addEventListener("beforeunload", e => { e.preventDefault(); e.returnValue = ""; });
 
 /* ---------- theme ---------- */
@@ -2572,9 +2845,240 @@ document.querySelectorAll("[data-theme-set]").forEach(b => b.setAttribute("aria-
 fillInfoSlots();
 
 </script>
+<script id="history">
+"use strict";
+/* Undo/redo for the whole plan. Each step is a snapshot of the plan as JSON, kept in memory only
+   (never saved: a snapshot holds your passwords). View settings (zoom, selection, theme) aren't part of it. */
+const HIST = { undo: [], redo: [], last: null, max: 50 };
+
+function histReset(){ HIST.undo = []; HIST.redo = []; HIST.last = JSON.stringify(spec); updHistButtons(); }
+function commit(label){
+  const s = JSON.stringify(spec);
+  if (HIST.last === null){ HIST.last = s; return; }
+  if (s === HIST.last) return;
+  HIST.undo.push({ snap: HIST.last, label });
+  if (HIST.undo.length > HIST.max) HIST.undo.shift();
+  HIST.redo = [];
+  HIST.last = s;
+  updHistButtons();
+}
+function flushField(){
+  const a = document.activeElement;
+  if (a && a.dataset && (a.dataset.k || a.dataset.add !== undefined) && /^(INPUT|TEXTAREA)$/.test(a.tagName)) a.blur();
+}
+function restore(snap){
+  spec = normalize(JSON.parse(snap));
+  HIST.last = snap;
+  if (typeof mapAfterRestore === "function") mapAfterRestore();
+  renderAll();
+  updHistButtons();
+}
+function undo(){
+  flushField();
+  const e = HIST.undo.pop(); if (!e) return;
+  HIST.redo.push({ snap: HIST.last, label: e.label });
+  restore(e.snap);
+  toast("Undid: " + e.label);
+}
+function redo(){
+  flushField();
+  const e = HIST.redo.pop(); if (!e) return;
+  HIST.undo.push({ snap: HIST.last, label: e.label });
+  restore(e.snap);
+  toast("Redid: " + e.label);
+}
+function updHistButtons(){
+  const u = $("btnUndo"), r = $("btnRedo");
+  if (!u) return;
+  const nu = HIST.undo[HIST.undo.length - 1], nr = HIST.redo[HIST.redo.length - 1];
+  u.disabled = !nu; r.disabled = !nr;
+  u.title = nu ? "Undo: " + nu.label + " (Ctrl+Z)" : "Nothing to undo";
+  r.title = nr ? "Redo: " + nr.label + " (Ctrl+Shift+Z)" : "Nothing to redo";
+  u.setAttribute("aria-label", u.title); r.setAttribute("aria-label", r.title);
+}
+/* A readable name for a change made in a form field */
+function labelFor(el){
+  const k = el.dataset.k || "";
+  let field = el.getAttribute("aria-label") || "";
+  const lab = el.closest("label.f"); if (!field && lab){ const t = lab.querySelector(".lab"); field = t ? t.textContent.trim() : ""; }
+  const lc = el.closest("label.c"); if (!field && lc) field = lc.textContent.trim();
+  if (!field && el.dataset.reach !== undefined) field = "Can reach " + el.value;
+  if (!field) field = "a setting";
+  let m, who = "";
+  if ((m = k.match(/^(aps|switches|leases)\.(\d+)/))) who = (spec[m[1]][+m[2]] || {}).name;
+  else if ((m = k.match(/^others\.items\.(\d+)/))) who = (spec.others.items[+m[1]] || {}).name;
+  else if ((m = k.match(/^vlans\.(\d+)/))) who = "VLAN " + (spec.vlans[+m[1]] || {}).id;
+  else if (el.dataset.reach !== undefined) who = "VLAN " + (spec.vlans[+el.dataset.reach] || {}).id;
+  else if ((m = k.match(/^ports\.(\d+)/))) who = "router " + (spec.ports[+m[1]] || {}).name;
+  else if ((m = k.match(/^map\.notes\.(\d+)/))) who = "note box";
+  return (who ? who + ": " : "") + field.replace(/\s+/g, " ").slice(0, 60);
+}
+let toastTimer = null;
+function toast(msg){
+  const t = $("toast"); if (!t) return;
+  t.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 2800);
+}
+document.addEventListener("keydown", e => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k !== "z" && k !== "y") return;
+  const t = e.target;
+  if (t && (t.tagName === "TEXTAREA" || (t.tagName === "INPUT" && !/^(checkbox|radio|button|file)$/.test(t.type)))) return; // the field's own undo
+  if (document.querySelector("dialog[open]")) return;
+  e.preventDefault();
+  if (k === "y" || e.shiftKey) redo(); else undo();
+});
+
+</script>
+<script id="report">
+"use strict";
+/* Tested-device report. Builds a message for the project's GitHub issues from parsed facts only.
+   Never included: Wi-Fi names, mesh ID, mobility domain, MAC addresses, hostnames, device names, addresses,
+   VLAN numbers, firewall layout, VPN details, time zone, or anything copied raw from pasted device output. */
+const RPT = { devices: {}, worked: {}, country: false, notes: "", versions: {} };
+const WORKED = [
+  ["dry", "Dry run looked right"],
+  ["applied", "Script applied without errors"],
+  ["wifi", "Wi-Fi networks came up"],
+  ["vlans", "VLANs kept networks apart as planned"],
+  ["mesh", "Mesh link worked"],
+  ["roam", "Fast roaming worked"],
+  ["vpn", "VPN routing worked"],
+  ["switch", "Switch VLAN table or script worked"]
+];
+function reportDevices(){
+  const out = [{ key: "router", role: "Router", dev: spec.router, info: deviceInfo(spec.router, "router") }];
+  for (const a of spec.aps) if (a.enabled) out.push({ key: "ap:" + a.name, role: isMesh(a) ? "Access point (mesh uplink)" : "Access point (wired uplink)", dev: a, info: deviceInfo(a, "ap") });
+  for (const s of spec.switches) if (s.type === "managed-openwrt") out.push({ key: "sw:" + s.name, role: "Switch (OpenWrt)", dev: s, info: deviceInfo(s, "switch") });
+  return out;
+}
+function reportText(){
+  const devs = reportDevices().filter(d => RPT.devices[d.key]);
+  const L = [];
+  L.push(`### Potato Tornado tested-device report`, ``, `- Planner version: ${PT_VERSION}`);
+  if (RPT.country) L.push(`- Wi-Fi country: ${String(spec.country || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 2)}`);
+  for (const d of devs){
+    const i = d.info, r = d.dev.read || {};
+    const ver = (RPT.versions[d.key] || r.release || "").replace(/[^0-9A-Za-z.\-+ ]/g, "").slice(0, 24);
+    L.push(``, `#### ${d.role}: ${i.name}`);
+    if (i.board) L.push(`- Board: \`${i.board}\``);
+    L.push(`- OpenWrt: ${ver || "not given"}`);
+    if (r.kernel) L.push(`- Kernel: ${String(r.kernel).replace(/[^0-9A-Za-z.\-+]/g, "").slice(0, 32)}`);
+    L.push(`- How it was set: ${i.source === "preset" ? "preset" : i.source === "read" ? "Read from device" : "Custom ports"}`);
+    if (i.lan.length) L.push(`- LAN ports: ${i.lan.join(" ")}`);
+    if (i.wan) L.push(`- WAN port: ${i.wan}`);
+    const bands = (presetById(d.dev.model) || {}).bands || r.bands || [];
+    if (bands.length) L.push(`- Radios: ${bands.join(", ")}`);
+  }
+  const worked = WORKED.filter(([k]) => RPT.worked[k] === "yes").map(w => w[1]);
+  const failed = WORKED.filter(([k]) => RPT.worked[k] === "no").map(w => w[1]);
+  L.push(``, `#### Results`);
+  L.push(worked.length ? worked.map(w => `- [x] ${w}`).join("\n") : "- (nothing ticked)");
+  if (failed.length) L.push(failed.map(w => `- [ ] Didn't work: ${w}`).join("\n"));
+  const trunks = spec.ports.filter(p => p.mode === "trunk").length, access = spec.ports.filter(p => p.mode === "access").length;
+  const aps = spec.aps.filter(a => a.enabled), mesh = aps.filter(isMesh).length;
+  const swM = spec.switches.filter(s => s.type === "managed-web").length, swO = spec.switches.filter(s => s.type === "managed-openwrt").length, swU = spec.switches.filter(s => s.type === "unmanaged").length;
+  const widths = [spec.routerRadio.w2, spec.routerRadio.w5].join(" / ");
+  const dfs = [spec.routerRadio.ch5, ...aps.filter(a => !isMesh(a)).map(a => a.ch5)].some(c => c >= 52 && c <= 144);
+  L.push(``, `#### Setup used`,
+    `- VLANs: ${spec.vlans.length} · router ports: ${trunks} trunk, ${access} access`,
+    `- Access points: ${aps.length}${mesh ? ` (${mesh} mesh)` : ""} · switches: ${swM} web-managed, ${swO} OpenWrt, ${swU} unmanaged`,
+    `- VPN: ${spec.vlans.some(v => v.internet === "proton") ? "yes" : "no"} · Pi-hole: ${spec.vlans.some(v => v.dns === "pihole") && splitList(spec.piholes).length ? "yes" : "no"} · fast roaming: ${spec.vlans.some(v => v.roaming && v.ssid) ? "yes" : "no"}`,
+    `- Channel widths: ${widths} · DFS channel used: ${dfs ? "yes" : "no"}`);
+  const notes = RPT.notes.trim();
+  if (notes) L.push(``, `#### Notes`, notes);
+  return L.join("\n");
+}
+/* Things in the notes that look private. Exact secrets from this plan block posting; patterns only warn. */
+function reportScan(){
+  const n = RPT.notes;
+  const block = [], warn = [];
+  if (!n.trim()) return { block, warn };
+  const secrets = [];
+  for (const v of spec.vlans){ if (v.ssid) secrets.push(["a Wi-Fi name", v.ssid]); if (v.psk) secrets.push(["a Wi-Fi password", v.psk]); }
+  secrets.push(["the mesh password", spec.meshKey], ["the mesh ID", spec.meshId], ["the mobility domain", spec.mobilityDomain], ["the router's hostname", spec.hostname], ["your domain", spec.domain]);
+  for (const l of spec.leases){ secrets.push(["a device name", l.name]); if (l.mac) secrets.push(["a MAC address", l.mac]); }
+  for (const o of spec.others.items) secrets.push(["a device name", o.name]);
+  for (const a of spec.aps) secrets.push(["an AP name", a.name]);
+  for (const s of spec.switches) secrets.push(["a switch name", s.name]);
+  const pr = parseProton(spec.proton.conf || "");
+  if (pr.ok){ secrets.push(["your VPN key", pr.privateKey], ["your VPN endpoint", pr.endpointHost]); }
+  const low = n.toLowerCase();
+  for (const [what, val] of secrets){
+    if (!val || String(val).length < 3) continue;
+    if (/^(ap-\d+|sw-\d+|switch-\d+|device-\d+|router|core-router|home\.arpa)$/i.test(val)) continue; // the planner's own defaults are safe
+    if (low.includes(String(val).toLowerCase()) && !block.includes(what)) block.push(what);
+  }
+  if (/\b([0-9a-f]{2}[:-]){5}[0-9a-f]{2}\b/i.test(n)) warn.push("something that looks like a MAC address");
+  const ips = (n.match(/\b\d{1,3}(\.\d{1,3}){3}\b/g) || []).filter(x => x !== "192.168.1.1");
+  if (ips.length) warn.push("an IP address");
+  if (/[A-Za-z0-9+\/]{40,}={0,2}/.test(n)) warn.push("something that looks like a key");
+  if (/private\s*key|password|passphrase|psk\b|serial/i.test(n)) warn.push("the word password, key or serial");
+  return { block, warn };
+}
+function reportUrl(text){
+  const first = reportDevices().find(d => RPT.devices[d.key]);
+  const title = "Tested: " + (first ? first.info.name : "device");
+  const q = new URLSearchParams({ template: "tested-device.yml", title, report: text });
+  return `${REPO_URL}/issues/new?${q.toString()}`;
+}
+function renderReport(){
+  const dlg = $("reportDlg"); if (!dlg) return;
+  const devs = reportDevices();
+  const text = reportText(), scan = reportScan();
+  const blocked = scan.block.length > 0;
+  dlg.querySelector(".rbody").innerHTML = `
+    <p class="help" style="margin-top:0">This builds a message for the project's GitHub page. It uses only the hardware facts below: no Wi-Fi names, passwords, keys, MAC or IP addresses, hostnames or device names. Nothing leaves this page until you press Copy or Open issue.</p>
+    <fieldset><legend>Which devices did you test? ${ib("report")}</legend>
+      ${devs.map(d => `<div class="rdev"><label class="c"><input type="checkbox" data-rdev="${esc(d.key)}" ${RPT.devices[d.key] ? "checked" : ""}><span><b>${esc(d.role)}</b>: ${esc(d.info.name)}${d.info.tested ? ' <span class="badge ok">already tested</span>' : ""}</span></label>
+        ${RPT.devices[d.key] ? `<label class="f" style="max-width:220px"><span class="lab">OpenWrt version</span><input type="text" data-rver="${esc(d.key)}" value="${esc(RPT.versions[d.key] ?? (d.dev.read && d.dev.read.release) ?? "")}" placeholder="e.g. 25.12.6"></label>` : ""}</div>`).join("")}
+    </fieldset>
+    <fieldset><legend>What happened?</legend>
+      <div class="rworked">${WORKED.map(([k, l]) => `<div class="rw"><span>${l}</span><div class="seg" role="group" aria-label="${l}">${[["yes", "Worked"], ["no", "Didn't"], ["", "Not tried"]].map(([v, t]) => `<button type="button" data-rwork="${k}" data-v="${v}" aria-pressed="${(RPT.worked[k] || "") === v}">${t}</button>`).join("")}</div></div>`).join("")}</div>
+    </fieldset>
+    <label class="c"><input type="checkbox" data-rcountry ${RPT.country ? "checked" : ""}> Include my Wi-Fi country code (helps with radio problems, but shows your country)</label>
+    <label class="f" style="margin-top:10px"><span class="lab">Notes (optional): what went wrong, workarounds</span><textarea data-rnotes rows="4" style="font-family:var(--body);min-height:90px" placeholder="Describe problems in words. Don't paste scripts, uci output or screenshots.">${esc(RPT.notes)}</textarea></label>
+    ${blocked ? `<p class="found bad" role="alert">Your notes contain ${esc(scan.block.join(", "))} from your plan. Remove it before posting.</p>` : ""}
+    ${scan.warn.length ? `<p class="found bad" role="status" style="background:var(--warn);color:var(--warnInk)">Check your notes: they contain ${esc(scan.warn.join(", "))}. Remove it unless it's safe to share.</p>` : ""}
+    <h4 style="margin:14px 0 6px">The message</h4>
+    <pre class="out" style="max-height:260px" tabindex="0">${esc(text)}</pre>
+    <p class="help">Posting links your GitHub account to owning this hardware. That's fine for most people; skip it if it isn't for you.</p>
+    <div class="outbar"><button type="button" class="primary" data-ract="copy" ${blocked ? "disabled" : ""}>Copy</button><a class="btn" ${blocked ? 'aria-disabled="true" tabindex="-1" style="opacity:.5;pointer-events:none"' : `href="${esc(reportUrl(text))}" target="_blank" rel="noopener noreferrer"`}>Open issue on GitHub</a><button type="button" data-ract="close">Close</button></div>`;
+}
+function openReport(){
+  for (const d of reportDevices()) if (!(d.key in RPT.devices)) RPT.devices[d.key] = !d.info.tested;
+  let dlg = $("reportDlg");
+  renderReport();
+  dlg.showModal();
+}
+document.addEventListener("change", e => {
+  const t = e.target;
+  if (t.dataset.rdev !== undefined){ RPT.devices[t.dataset.rdev] = t.checked; renderReport(); }
+  else if (t.dataset.rcountry !== undefined){ RPT.country = t.checked; renderReport(); }
+});
+document.addEventListener("input", e => {
+  const t = e.target;
+  if (t.dataset.rver !== undefined){ RPT.versions[t.dataset.rver] = t.value; const pre = $("reportDlg").querySelector("pre"); if (pre) pre.textContent = reportText(); }
+});
+document.addEventListener("focusout", e => { const t = e.target; if (t.dataset && t.dataset.rnotes !== undefined){ RPT.notes = t.value; renderReport(); } if (t.dataset && t.dataset.rver !== undefined) renderReport(); });
+document.addEventListener("click", e => {
+  const b = e.target.closest("#reportDlg button"); if (!b) return;
+  if (b.dataset.rwork){ RPT.worked[b.dataset.rwork] = b.dataset.v; renderReport(); return; }
+  if (b.dataset.ract === "close"){ $("reportDlg").close(); return; }
+  if (b.dataset.ract === "copy"){
+    const ta = $("reportDlg").querySelector("[data-rnotes]"); if (ta) RPT.notes = ta.value;
+    if (reportScan().block.length){ renderReport(); return; }
+    navigator.clipboard.writeText(reportText()).then(() => flash(b, "Copied"));
+  }
+});
+
+</script>
 <script id="map">
 "use strict";
-/* ---------- network map: drawn from the plan, boxes can be dragged ---------- */
+/* ---------- network map ----------
+   Drawn from the plan. Box positions, bend points, planned lines and note boxes are saved in the plan (spec.map);
+   zoom, pan and selection are view settings and are not. */
 const NODE_W = 176, NODE_H = 68, GAP_X = 28, GAP_Y = 104, PAD = 40;
 const VLAN_COLORS = {
   light: ["#1F6FEB", "#B05A00", "#2E8B57", "#8E44AD", "#C2185B", "#00838F", "#6D4C41", "#5E35B1"],
@@ -2585,318 +3089,863 @@ function vlanColor(id){
   const pal = VLAN_COLORS[document.documentElement.dataset.theme === "dark" ? "dark" : "light"];
   return i < 0 ? "var(--muted)" : pal[i % pal.length];
 }
-let addState = { type: "unmanaged", name: "", to: "router", port: "", vlan: null, open: true };
-let dragging = null;
+const cut = (s, n) => String(s).length > n ? String(s).slice(0, n - 1) + "…" : String(s);
 
-/* Everything needed to draw the map, as plain geometry (also used for the DXF). */
+let addState = { type: "unmanaged", name: "", to: "router", port: "", vlan: null, otherType: "pc", custom: "", noteText: "", noteIcon: "switch", open: false };
+let selection = new Set();          // node ids, "e:<child id>" for a cable, "p:<id>" for a planned line
+let view = { s: 1, tx: 0, ty: 0, init: false };
+let drawMode = "network";           // or "planned"
+let wheelZoom = false;
+try { wheelZoom = localStorage.getItem("pt-wheelzoom") === "1"; } catch (e) {}
+let lastModel = null, drag = null;
+const pointers = new Map();
+
+/* ---------- ids and the plan objects behind them ---------- */
+function kindOf(id){
+  if (id === "modem" || id === "router" || id === "wifi") return id;
+  return id.split(":")[0];                        // sw, ap, dev, oth, note, e, p
+}
+function objOf(id){
+  const k = kindOf(id), n = id.slice(id.indexOf(":") + 1);
+  const pick = (coll, arr, key) => { const i = arr.findIndex(x => x[key || "name"] === n); return i < 0 ? null : { coll, i, obj: arr[i], path: `${coll}.${i}` }; };
+  if (k === "sw") return pick("switches", spec.switches);
+  if (k === "ap") return pick("aps", spec.aps);
+  if (k === "dev") return pick("leases", spec.leases);
+  if (k === "oth") return pick("others.items", spec.others.items);
+  if (k === "note") return pick("map.notes", spec.map.notes, "id");
+  return null;
+}
+const nameOf = id => id === "router" ? spec.hostname : id === "modem" ? "modem" : id === "wifi" ? "Wi-Fi" : (objOf(id) || { obj: {} }).obj.name || "note box";
+function exists(id){
+  if (id.startsWith("e:")) return exists(id.slice(2));
+  if (id.startsWith("p:")) return spec.map.planned.some(p => p.id === id.slice(2));
+  if (id === "modem" || id === "router") return true;
+  if (id === "wifi") return !!(lastModel && lastModel.byId.wifi);
+  return !!objOf(id);
+}
+/* keep positions, bends, planned lines and the selection when something is renamed */
+function renameNode(prefix, oldName, newName, newPrefix){
+  const a = prefix + oldName, b = (newPrefix || prefix) + newName;
+  if (a === b) return;
+  const m = spec.map;
+  if (m.pos[a]){ m.pos[b] = m.pos[a]; delete m.pos[a]; }
+  if (m.bends[a]){ m.bends[b] = m.bends[a]; delete m.bends[a]; }
+  for (const p of m.planned){ if (p.from === a) p.from = b; if (p.to === a) p.to = b; }
+  for (const s of [...selection]){ if (s === a){ selection.delete(s); selection.add(b); } if (s === "e:" + a){ selection.delete(s); selection.add("e:" + b); } }
+}
+function forgetNode(id){
+  const m = spec.map;
+  delete m.pos[id]; delete m.bends[id];
+  m.planned = m.planned.filter(p => p.from !== id && p.to !== id);
+  selection.delete(id); selection.delete("e:" + id);
+}
+function mapAfterRestore(){ lastModel = null; selection = new Set([...selection].filter(id => id !== "wifi" && exists(id))); }
+const randId = () => Math.random().toString(36).slice(2, 8);
+
+/* ---------- model: everything needed to draw, as plain geometry (also used for exports) ---------- */
+function parentIdOf(to){
+  if (!to) return null;
+  if (to === "router") return "router";
+  if (to === WIFI || to === WIFI_ROAM) return "wifi";
+  const ap = wifiApOf(to); if (ap) return "ap:" + ap;
+  return "sw:" + to;
+}
 function mapModel(){
   const rI = deviceInfo(spec.router, "router");
-  const mg = vlanById(spec.mgmtVlan);
   const nodes = [], byId = {};
-  const add = n => { nodes.push(n); byId[n.id] = n; return n; };
-  add({ id: "modem", kind: "modem", title: "Modem", sub: "or ISP box in bridge mode", parent: null });
-  add({ id: "router", kind: "router", title: spec.hostname, sub: rI.name.replace(/\s*\(.*\)$/, ""), tag: rI.tested ? "" : "Not yet tested", parent: "modem", link: { label: rI.wan ? "WAN " + rI.wan : "WAN", style: "wan" } });
-  const pid = to => to === "router" ? "router" : to ? "sw:" + to : null;
+  const add = n => { n.w = n.w || NODE_W; n.h = n.h || NODE_H; nodes.push(n); byId[n.id] = n; return n; };
+  add({ id: "modem", kind: "modem", icon: "modem", title: "Modem", sub: "or ISP box in bridge mode", parent: null });
+  add({ id: "router", kind: "router", icon: "router", title: spec.hostname, sub: rI.name.replace(/\s*\(.*\)$/, ""), tag: rI.tested ? "" : "Not yet tested", parent: "modem", link: { label: rI.wan ? "WAN " + rI.wan : "WAN", style: "wan" } });
   for (const s of spec.switches)
-    add({ id: "sw:" + s.name, kind: isManaged(s) ? "switch" : "unmanaged", title: s.name, sub: isManaged(s) ? `managed · ${spec.prefix}.${spec.mgmtVlan}.${s.host}` : "unmanaged", tag: isManaged(s) ? "" : "No per-port networks", parent: pid(s.link && s.link.to), lk: s.link });
+    add({ id: "sw:" + s.name, kind: isManaged(s) ? "switch" : "unmanaged", icon: isManaged(s) ? "switch" : "unmanaged", title: s.name, sub: isManaged(s) ? `managed · ${spec.prefix}.${spec.mgmtVlan}.${s.host}` : "unmanaged", tag: isManaged(s) ? "" : "No per-port networks", parent: parentIdOf(s.link && s.link.to), lk: s.link });
   for (const a of spec.aps){
     if (!a.enabled) continue;
     const d = deviceInfo(a, "ap");
-    add({ id: "ap:" + a.name, kind: "ap", title: a.name, sub: `${spec.prefix}.${apVlanId(spec, a)}.${a.host}${isMesh(a) ? " (mesh)" : ""}`, meta: d.name.replace(/\s*\(.*\)$/, ""), tag: d.tested ? "" : "Not yet tested", parent: isMesh(a) ? "router" : pid(a.link && a.link.to), lk: isMesh(a) ? null : a.link, mesh: isMesh(a) ? a.meshVlan : null });
+    add({ id: "ap:" + a.name, kind: "ap", icon: "ap", title: a.name, sub: `${spec.prefix}.${apVlanId(spec, a)}.${a.host}${isMesh(a) ? " (mesh)" : ""}`, meta: d.name.replace(/\s*\(.*\)$/, ""), tag: d.tested ? "" : "Not yet tested", parent: isMesh(a) ? "router" : parentIdOf(a.link && a.link.to), lk: isMesh(a) ? null : a.link, mesh: isMesh(a) ? a.meshVlan : null });
   }
   for (const l of spec.leases)
-    add({ id: "dev:" + l.name, kind: "device", title: l.name, sub: `${spec.prefix}.${l.vlan}.${l.host}`, parent: pid(l.link && l.link.to), lk: l.link, vlan: l.vlan });
-
-  // links: how each child is fed
+    add({ id: "dev:" + l.name, kind: "device", icon: "device", title: l.name, sub: `${spec.prefix}.${l.vlan}.${l.host}`, meta: "reserved address", parent: parentIdOf(l.link && l.link.to), lk: l.link, vlan: l.vlan });
+  if (spec.others.on) for (const o of spec.others.items){
+    const tl = o.type === "other" ? (o.custom || "Other") : (OTHER_TYPES.find(t => t[0] === o.type) || [0, "Device"])[1];
+    add({ id: "oth:" + o.name, kind: "other", icon: o.type === "other" ? "other" : o.type, title: o.name, sub: tl, meta: o.vlan ? `VLAN ${o.vlan}` : (o.note || ""), parent: parentIdOf(o.link && o.link.to), lk: o.link, vlan: o.vlan, visual: true });
+  }
+  const usesCloud = nodes.some(n => n.parent === "wifi");
+  if (usesCloud) add({ id: "wifi", kind: "wifi", icon: "cloud", title: "Wi-Fi", sub: "any access point", parent: null });
+  for (const nb of spec.map.notes){
+    const lines = String(nb.text || "").split("\n");
+    add({ id: "note:" + nb.id, kind: "note", icon: nb.icon || "", title: lines[0] || "Note", sub: lines[1] || "", meta: lines.slice(2).join(" "), parent: null, isNote: true });
+  }
+  // how each child is fed
   for (const n of nodes){
-    if (n.kind === "modem") continue;
+    if (n.kind === "modem" || n.kind === "router" || n.kind === "wifi" || n.isNote) continue;
     if (!n.parent || !byId[n.parent]){ n.parent = null; n.loose = true; continue; }
-    if (n.kind === "router") continue;
     if (n.mesh != null){ n.link = { label: `mesh · VLAN ${n.mesh}`, style: "mesh" }; continue; }
-    const feed = n.lk && n.lk.to ? portCarries(spec, n.lk.to, n.lk.port) : null;
+    const to = n.lk.to;
+    if (isWifiLink(to)){ n.link = { label: to === WIFI_ROAM ? "roams" : to === WIFI ? "" : "Wi-Fi", style: "wifi" }; continue; }
+    const feed = portCarries(spec, to, n.lk.port);
     const parentIsUnmanaged = byId[n.parent].kind === "unmanaged";
-    const portTxt = parentIsUnmanaged ? "" : (n.lk.port ? (n.lk.to === "router" ? n.lk.port : "port " + n.lk.port) : "");
+    const portTxt = parentIsUnmanaged ? "" : (n.lk.port ? (to === "router" ? n.lk.port : "port " + n.lk.port) : "");
     if (!feed || feed.mode === "any") n.link = { label: portTxt, style: "unknown" };
     else if (feed.mode === "unused") n.link = { label: `${portTxt} · unused`, style: "bad" };
     else if (feed.mode === "trunk") n.link = { label: `${portTxt}${portTxt ? " · " : ""}trunk`, style: "trunk" };
     else n.link = { label: `${portTxt}${portTxt ? " · " : ""}VLAN ${feed.vlan}`, style: "access", vlan: feed.vlan };
   }
-  // tree layout
+  // automatic tree layout; the Wi-Fi cloud gets its own little tree to the right
   const kids = {};
   for (const n of nodes) if (n.parent && !n.loose) (kids[n.parent] = kids[n.parent] || []).push(n);
   const width = id => { const k = kids[id] || []; return k.length ? k.reduce((s, c) => s + width(c.id), 0) + GAP_X * (k.length - 1) : NODE_W; };
+  const depthOf = {};
   const place = (n, left, depth) => {
     const w = width(n.id);
-    n.ax = Math.round(left + (w - NODE_W) / 2); n.ay = PAD + depth * (NODE_H + GAP_Y);
+    n.ax = Math.round(left + (w - NODE_W) / 2); n.ay = PAD + depth * (NODE_H + GAP_Y); depthOf[n.id] = depth;
     let x = left;
     for (const c of (kids[n.id] || [])){ place(c, x, depth + 1); x += width(c.id) + GAP_X; }
   };
-  const treeW = width("modem");
   place(byId.modem, PAD, 0);
-  let maxY = Math.max(...nodes.filter(n => !n.loose).map(n => n.ay));
-  const loose = nodes.filter(n => n.loose);
-  let looseLabelY = null;
-  if (loose.length){
-    looseLabelY = maxY + NODE_H + 56;
-    const perRow = Math.max(1, Math.floor((Math.max(treeW, 4 * (NODE_W + GAP_X))) / (NODE_W + GAP_X)));
-    loose.forEach((n, k) => { n.ax = PAD + (k % perRow) * (NODE_W + GAP_X); n.ay = looseLabelY + 20 + Math.floor(k / perRow) * (NODE_H + 28); });
+  let right = PAD + width("modem");
+  if (byId.wifi){
+    const apDepth = Math.max(1, ...nodes.filter(n => n.kind === "ap" && depthOf[n.id] != null).map(n => depthOf[n.id]));
+    place(byId.wifi, right + GAP_X * 2, apDepth + 1);
+    right += GAP_X * 2 + width("wifi");
   }
-  for (const n of nodes){
-    const p = spec.map.pos[n.id];
-    n.x = p ? p.x : n.ax; n.y = p ? p.y : n.ay;
-  }
-  // link geometry: each child gets its own start point along the parent's bottom edge and its own lane,
-  // so lines never run on top of each other. Farther children use higher lanes, which keeps lines from crossing.
+  const placed = nodes.filter(n => n.ax != null);
+  let bottom = Math.max(...placed.map(n => n.ay + NODE_H));
+  const loose = nodes.filter(n => n.ax == null && !n.isNote);
+  const notes = nodes.filter(n => n.isNote);
+  const perRow = Math.max(4, Math.floor((right - PAD) / (NODE_W + GAP_X)));
+  const row = (list, labelY) => { list.forEach((n, k) => { n.ax = PAD + (k % perRow) * (NODE_W + GAP_X); n.ay = labelY + 20 + Math.floor(k / perRow) * (NODE_H + 28); }); return labelY + 20 + Math.ceil(list.length / perRow) * (NODE_H + 28); };
+  let looseLabelY = null, notesLabelY = null;
+  const looseShown = loose.filter(n => !spec.map.pos[n.id]);
+  const notesShown = notes.filter(n => !spec.map.pos[n.id]);
+  if (looseShown.length){ looseLabelY = bottom + 56; bottom = row(looseShown, looseLabelY); }
+  if (notesShown.length){ notesLabelY = bottom + 40; bottom = row(notesShown, notesLabelY); }
+  loose.filter(n => n.ax == null).forEach(n => { n.ax = PAD; n.ay = bottom + 40; });
+  notes.filter(n => n.ax == null).forEach(n => { n.ax = PAD; n.ay = bottom + 40; });
+  for (const n of nodes){ const p = spec.map.pos[n.id]; n.x = p ? p.x : n.ax; n.y = p ? p.y : n.ay; }
+
+  // cables: own start point along the parent's bottom edge and own lane, unless the user bent them
   const edges = [];
   for (const p of nodes){
     const ch = nodes.filter(n => n.parent === p.id && !n.loose).sort((a, b) => a.x - b.x);
     if (!ch.length) continue;
-    const y1 = p.y + NODE_H;
-    const items = ch.map((n, i) => ({ n, sx: Math.round(p.x + NODE_W * (i + 1) / (ch.length + 1)), cx: n.x + NODE_W / 2, y2: n.y }));
+    const y1 = p.y + p.h;
+    const items = ch.map((n, i) => ({ n, sx: Math.round(p.x + p.w * (i + 1) / (ch.length + 1)), cx: n.x + n.w / 2, y2: n.y }));
     const left = items.filter(it => it.cx < it.sx - 1).sort((a, b) => a.cx - b.cx);
-    const right = items.filter(it => it.cx > it.sx + 1).sort((a, b) => b.cx - a.cx);
-    const lanes = Math.max(left.length, right.length, 1);
-    left.forEach((it, j) => { it.lane = j; }); right.forEach((it, j) => { it.lane = j; });
+    const rightS = items.filter(it => it.cx > it.sx + 1).sort((a, b) => b.cx - a.cx);
+    const lanes = Math.max(left.length, rightS.length, 1);
+    left.forEach((it, j) => { it.lane = j; }); rightS.forEach((it, j) => { it.lane = j; });
     for (const it of items){
-      const n = it.n;
-      const gap = it.y2 - y1;
-      const ly = Math.round(y1 + Math.max(12, gap * ((it.lane ?? 0) + 1) / (lanes + 1) * 0.8));
-      const pts = it.lane == null ? [[it.sx, y1], [it.sx, it.y2]] : [[it.sx, y1], [it.sx, ly], [it.cx, ly], [it.cx, it.y2]];
-      if (it.lane == null) it.cx = it.sx;
-      edges.push({ from: p, to: n, pts, style: n.link.style, vlan: n.link.vlan, label: n.link.label, lx: it.cx + 8, ly: it.y2 - 8 });
+      const n = it.n, bends = spec.map.bends[n.id];
+      let pts;
+      if (bends && bends.length) pts = [[it.sx, y1], ...bends.map(b => [b[0], b[1]]), [it.cx, it.y2]];
+      else if (it.lane == null) pts = [[it.sx, y1], [it.sx, it.y2]];
+      else { const ly = Math.round(y1 + Math.max(12, (it.y2 - y1) * (it.lane + 1) / (lanes + 1) * 0.8)); pts = [[it.sx, y1], [it.sx, ly], [it.cx, ly], [it.cx, it.y2]]; }
+      if (!(bends && bends.length) && it.lane == null) it.cx = it.sx;
+      const end = pts[pts.length - 1];
+      const note = n.lk && n.lk.note ? n.lk.note : "";
+      edges.push({ id: "e:" + n.id, from: p, to: n, pts, style: n.link.style, vlan: n.link.vlan, label: [n.link.label, note].filter(Boolean).join(" · "), lx: end[0] + 8, ly: end[1] - 8, custom: !!(bends && bends.length) });
     }
   }
-  const W = Math.max(...nodes.map(n => n.x + NODE_W)) + PAD;
-  const H = Math.max(...nodes.map(n => n.y + NODE_H)) + PAD;
-  return { nodes, edges, W, H, looseLabelY, mg };
+  // the cloud is reached through every AP (and the router's own radio when there are no APs)
+  const cloudLinks = [];
+  if (byId.wifi){
+    const c = byId.wifi, src = nodes.filter(n => n.kind === "ap");
+    if (!src.length && spec.routerRadio.on) src.push(byId.router);
+    for (const s of src) cloudLinks.push([[s.x + s.w / 2, s.y + s.h], [c.x + c.w / 2, c.y]]);
+  }
+  // planned lines
+  const planned = [];
+  for (const pl of spec.map.planned){
+    const a = byId[pl.from], b = byId[pl.to]; if (!a || !b) continue;
+    const bends = (pl.bends || []).map(q => [q[0], q[1]]);
+    const ca = [a.x + a.w / 2, a.y + a.h / 2], cb = [b.x + b.w / 2, b.y + b.h / 2];
+    const pts = [clipToBox(a, bends[0] || cb), ...bends, clipToBox(b, bends[bends.length - 1] || ca)];
+    const k = Math.floor((pts.length - 1) / 2), mid = [(pts[k][0] + pts[k + 1][0]) / 2, (pts[k][1] + pts[k + 1][1]) / 2];
+    planned.push({ id: "p:" + pl.id, pl, pts, label: pl.label || "", lx: mid[0] + 6, ly: mid[1] - 6 });
+  }
+  const xs = nodes.map(n => n.x), ys = nodes.map(n => n.y);
+  const minX = Math.min(...xs) - PAD, minY = Math.min(...ys) - PAD;
+  const maxX = Math.max(...nodes.map(n => n.x + n.w)) + PAD, maxY = Math.max(...nodes.map(n => n.y + n.h)) + PAD;
+  return { nodes, byId, edges, cloudLinks, planned, looseLabelY, notesLabelY, minX, minY, maxX, maxY };
+}
+function clipToBox(n, toward){
+  const cx = n.x + n.w / 2, cy = n.y + n.h / 2, dx = toward[0] - cx, dy = toward[1] - cy;
+  if (!dx && !dy) return [cx, cy];
+  const s = Math.min(dx ? (n.w / 2) / Math.abs(dx) : Infinity, dy ? (n.h / 2) / Math.abs(dy) : Infinity);
+  return [Math.round(cx + dx * s), Math.round(cy + dy * s)];
 }
 
-function edgeStyle(e){
-  switch (e.style){
-    case "trunk": return { stroke: "var(--ink)", width: 3, dash: "" };
-    case "wan": return { stroke: "var(--ink)", width: 3, dash: "" };
-    case "access": return { stroke: vlanColor(e.vlan), width: 3, dash: "" };
+function edgeStyle(style, vlan){
+  switch (style){
+    case "trunk": case "wan": return { stroke: "var(--ink)", width: 3, dash: "" };
+    case "access": return { stroke: vlanColor(vlan), width: 3, dash: "" };
     case "mesh": return { stroke: "var(--muted)", width: 2.5, dash: "6 6" };
+    case "wifi": return { stroke: "var(--muted)", width: 2, dash: "1 5" };
     case "bad": return { stroke: "var(--red)", width: 2.5, dash: "2 5" };
+    case "planned": return { stroke: "var(--focus)", width: 2, dash: "10 6" };
     default: return { stroke: "var(--muted)", width: 2, dash: "2 5" };
   }
 }
+const ptsAttr = pts => pts.map(p => p.join(",")).join(" ");
 
-const cut = (s, n) => String(s).length > n ? String(s).slice(0, n - 1) + "…" : String(s);
-function mapSvg(m){
+/* the drawing itself; withUi adds hit areas, selection and handles (left out of exports) */
+function mapLayers(m, withUi){
   const t = s => esc(s);
-  let out = `<svg xmlns="http://www.w3.org/2000/svg" id="mapSvg" width="${m.W}" height="${m.H}" viewBox="0 0 ${m.W} ${m.H}" role="group" aria-label="Network map" font-family="Segoe UI, system-ui, sans-serif">`;
+  let out = "";
+  for (const c of m.cloudLinks) out += `<polyline points="${ptsAttr(c)}" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="1 5" stroke-linecap="round" opacity=".7" pointer-events="none"/>`;
   for (const e of m.edges){
-    const s = edgeStyle(e);
-    out += `<polyline points="${e.pts.map(p => p.join(",")).join(" ")}" fill="none" stroke="${s.stroke}" stroke-width="${s.width}" ${s.dash ? `stroke-dasharray="${s.dash}"` : ""} stroke-linejoin="round" stroke-linecap="round"/>`;
+    const s = edgeStyle(e.style, e.vlan);
+    if (withUi && selection.has(e.id)) out += `<polyline points="${ptsAttr(e.pts)}" fill="none" stroke="var(--focus)" stroke-width="${s.width + 6}" stroke-opacity=".35" stroke-linejoin="round" pointer-events="none"/>`;
+    out += `<polyline points="${ptsAttr(e.pts)}" fill="none" stroke="${s.stroke}" stroke-width="${s.width}" ${s.dash ? `stroke-dasharray="${s.dash}"` : ""} stroke-linejoin="round" stroke-linecap="round" pointer-events="none"/>`;
+    if (withUi) out += `<polyline class="ehit" data-sel="${t(e.id)}" points="${ptsAttr(e.pts)}" fill="none" stroke="transparent" stroke-width="14"><title>${t(nameOf(e.to.id))} ← ${t(nameOf(e.from.id))}${e.label ? ": " + t(e.label) : ""}</title></polyline>`;
   }
-  for (const e of m.edges) if (e.label)
-    out += `<text x="${e.lx}" y="${e.ly}" font-size="12" font-weight="600" fill="var(--ink)" stroke="var(--paper)" stroke-width="4" paint-order="stroke">${t(e.label)}</text>`;
-  if (m.looseLabelY != null) out += `<text x="${PAD}" y="${m.looseLabelY}" font-size="13" font-weight="700" fill="var(--muted)">Not connected yet: set "Plugged into", or drag them where you like</text>`;
+  for (const p of m.planned){
+    const s = edgeStyle("planned");
+    if (withUi && selection.has(p.id)) out += `<polyline points="${ptsAttr(p.pts)}" fill="none" stroke="var(--focus)" stroke-width="8" stroke-opacity=".3" pointer-events="none"/>`;
+    out += `<polyline points="${ptsAttr(p.pts)}" fill="none" stroke="${s.stroke}" stroke-width="${s.width}" stroke-dasharray="${s.dash}" stroke-linejoin="round" stroke-linecap="round" pointer-events="none"/>`;
+    if (withUi) out += `<polyline class="ehit" data-sel="${t(p.id)}" points="${ptsAttr(p.pts)}" fill="none" stroke="transparent" stroke-width="14"><title>Planned line${p.label ? ": " + t(p.label) : ""}</title></polyline>`;
+  }
+  const lab = (x, y, s, fill) => `<text x="${x}" y="${y}" font-size="12" font-weight="600" fill="${fill || "var(--ink)"}" stroke="var(--paper)" stroke-width="4" paint-order="stroke" pointer-events="none">${t(s)}</text>`;
+  for (const e of m.edges) if (e.label) out += lab(e.lx, e.ly, cut(e.label, 40));
+  if (m.looseLabelY != null) out += `<text x="${PAD}" y="${m.looseLabelY}" font-size="13" font-weight="700" fill="var(--muted)" pointer-events="none">Not connected yet: drag the round handle to connect, or set "Plugged into"</text>`;
+  if (m.notesLabelY != null) out += `<text x="${PAD}" y="${m.notesLabelY}" font-size="13" font-weight="700" fill="var(--muted)" pointer-events="none">Note boxes</text>`;
   for (const n of m.nodes){
-    const dashed = n.kind === "unmanaged" || n.loose;
+    const dashed = n.kind === "unmanaged" || n.loose || n.visual || n.isNote;
     const sw = n.kind === "router" ? 3 : 1.5;
-    const tagColor = n.kind === "unmanaged" ? "var(--warnInk)" : "var(--warnInk)";
-    const label = `${n.title}: ${n.sub}${n.tag ? ", " + n.tag : ""}${n.loose ? ", not connected" : ""}`;
-    out += `<g class="node" data-node="${t(n.id)}" transform="translate(${n.x},${n.y})" tabindex="0" role="img" aria-label="${t(label)}. Drag, or use the arrow keys, to move it.">
-      <rect class="box" width="${NODE_W}" height="${NODE_H}" rx="2" fill="var(--panel)" stroke="${n.loose ? "var(--muted)" : "var(--ink)"}" stroke-width="${sw}" ${dashed ? 'stroke-dasharray="6 4"' : ""}/>
-      ${n.kind === "device" && n.vlan != null ? `<rect x="0" y="0" width="6" height="${NODE_H}" fill="${vlanColor(n.vlan)}"/>` : ""}
-      <text x="${NODE_W / 2}" y="${n.tag || n.meta ? 22 : 28}" text-anchor="middle" font-size="14" font-weight="700" fill="var(--ink)">${t(cut(n.title, 22))}</text>
-      <text x="${NODE_W / 2}" y="${n.tag || n.meta ? 40 : 48}" text-anchor="middle" font-size="12" fill="var(--muted)">${t(cut(n.sub, 26))}</text>
-      ${n.tag ? `<text x="${NODE_W / 2}" y="58" text-anchor="middle" font-size="11" font-weight="700" fill="${tagColor}">${t(n.tag)}</text>` : n.meta ? `<text x="${NODE_W / 2}" y="58" text-anchor="middle" font-size="11" fill="var(--muted)">${t(cut(n.meta, 28))}</text>` : ""}
+    const isSel = withUi && selection.has(n.id);
+    const label = `${n.title}${n.sub ? ": " + n.sub : ""}${n.tag ? ", " + n.tag : ""}${n.loose ? ", not connected" : ""}`;
+    const three = n.tag || n.meta;
+    const fill = n.isNote ? "color-mix(in srgb, var(--warn) 55%, var(--panel))" : n.kind === "wifi" ? "var(--soft)" : "var(--panel)";
+    out += `<g class="node${isSel ? " sel" : ""}" data-node="${t(n.id)}" transform="translate(${n.x},${n.y})"${withUi ? ` tabindex="0" role="button" aria-pressed="${isSel}" aria-label="${t(label)}"` : ""} style="color:var(--ink)">
+      <rect class="box" width="${n.w}" height="${n.h}" rx="${n.kind === "wifi" ? 22 : 2}" fill="${fill}" stroke="${n.loose ? "var(--muted)" : "var(--ink)"}" stroke-width="${sw}" ${dashed ? 'stroke-dasharray="6 4"' : ""}/>
+      ${n.vlan != null && (n.kind === "device" || n.kind === "other") ? `<rect x="0" y="0" width="6" height="${n.h}" fill="${vlanColor(n.vlan)}"/>` : ""}
+      ${n.icon ? iconSvg(n.icon, 18, 10, 8) : ""}
+      <text x="${n.w / 2 + 8}" y="${three ? 22 : 28}" text-anchor="middle" font-size="14" font-weight="700" fill="var(--ink)">${t(cut(n.title, 20))}</text>
+      <text x="${n.w / 2}" y="${three ? 40 : 48}" text-anchor="middle" font-size="12" fill="var(--muted)">${t(cut(n.sub, 26))}</text>
+      ${n.tag ? `<text x="${n.w / 2}" y="58" text-anchor="middle" font-size="11" font-weight="700" fill="var(--warnInk)">${t(n.tag)}</text>` : n.meta ? `<text x="${n.w / 2}" y="58" text-anchor="middle" font-size="11" fill="var(--muted)">${t(cut(n.meta, 28))}</text>` : ""}
+      ${isSel ? `<rect x="-5" y="-5" width="${n.w + 10}" height="${n.h + 10}" rx="4" fill="none" stroke="var(--focus)" stroke-width="2.5" pointer-events="none"/>` : ""}
     </g>`;
+    if (isSel && n.kind !== "modem") out += `<g class="chandle" data-handle="${t(n.id)}"><title>Drag to another box to connect</title><circle cx="${n.x + n.w + 14}" cy="${n.y + n.h / 2}" r="12" fill="transparent"/><circle cx="${n.x + n.w + 14}" cy="${n.y + n.h / 2}" r="7" fill="var(--focus)" stroke="var(--paper)" stroke-width="2"/></g>`;
   }
-  return out + "</svg>";
+  for (const p of m.planned) if (p.label) out += lab(p.lx, p.ly, cut(p.label, 40), "var(--focus)");   // on top: planned lines cross anything
+  if (withUi){
+    // bend handles on the one selected line
+    const one = selection.size === 1 ? [...selection][0] : "";
+    const line = one.startsWith("e:") ? m.edges.find(e => e.id === one) : one.startsWith("p:") ? m.planned.find(p => p.id === one) : null;
+    if (line){
+      const pts = line.pts;
+      for (let k = 0; k < pts.length - 1; k++){
+        const mx = (pts[k][0] + pts[k + 1][0]) / 2, my = (pts[k][1] + pts[k + 1][1]) / 2;
+        out += `<rect class="mhandle" data-ref="${t(line.id)}" data-idx="${k}" x="${mx - 6}" y="${my - 6}" width="12" height="12" fill="var(--paper)" stroke="var(--focus)" stroke-width="2"><title>Drag to add a bend</title></rect>`;
+      }
+      for (let k = 1; k < pts.length - 1; k++){
+        if (line.id.startsWith("e:") && !line.custom) continue;
+        out += `<circle class="vhandle" data-ref="${t(line.id)}" data-idx="${k - 1}" cx="${pts[k][0]}" cy="${pts[k][1]}" r="7" fill="var(--focus)" stroke="var(--paper)" stroke-width="2"><title>Drag to move; double-click to remove</title></circle>`;
+      }
+    }
+    out += `<line id="tempLine" x1="0" y1="0" x2="0" y2="0" stroke="var(--focus)" stroke-width="2.5" stroke-dasharray="6 4" visibility="hidden" pointer-events="none"/>`;
+  }
+  return out;
 }
 
-let lastModel = null;
 function drawMap(){
   const host = $("mapView");
   if (!host) return;
   lastModel = mapModel();
+  for (const id of [...selection]) if (!exists(id)) selection.delete(id);
   const keep = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.node : null;
-  host.innerHTML = mapSvg(lastModel);
+  host.innerHTML = `<svg id="mapSvg" width="100%" height="100%" font-family="Segoe UI, system-ui, sans-serif" role="group" aria-label="Network map. Drag empty space to pan; Ctrl and scroll to zoom.">
+    <defs><pattern id="pgrid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="var(--grid)" stroke-width="1"/></pattern></defs>
+    <g id="mapVp" transform="translate(${view.tx},${view.ty}) scale(${view.s})"><rect class="bg" x="-20000" y="-20000" width="40000" height="40000" fill="url(#pgrid)"/>${mapLayers(lastModel, true)}</g></svg>`;
   if (keep){ const g = host.querySelector(`[data-node="${CSS.escape(keep)}"]`); if (g) g.focus({ preventScroll: true }); }
+  if (!view.init && host.clientWidth){ view.init = true; fitView(1); }
+  const z = $("zoomPct"); if (z) z.textContent = Math.round(view.s * 100) + "%";
+  const cb = $("btnConnect"); if (cb) cb.disabled = [...selection].filter(id => !id.includes(":") || /^(sw|ap|dev|oth|note):/.test(id)).length !== 2;
   const lg = $("mapLegend");
   if (lg) lg.innerHTML = `<span><i style="border-color:var(--ink)"></i>Trunk: all networks</span>` +
     spec.vlans.map(v => `<span><i style="border-color:${vlanColor(v.id)}"></i>VLAN ${v.id} · ${esc(v.name)}</span>`).join("") +
-    `<span><i class="dash" style="border-color:var(--muted)"></i>Mesh, or not known yet</span><span><i class="dash" style="border-color:var(--red)"></i>Unused port</span>`;
+    `<span><i class="dot" style="border-color:var(--muted)"></i>Wi-Fi</span><span><i class="dash" style="border-color:var(--muted)"></i>Mesh, or not known yet</span><span><i class="dash" style="border-color:var(--red)"></i>Unused port</span><span><i class="dash" style="border-color:var(--focus)"></i>Planned</span>`;
+}
+function applyView(){
+  const vp = $("mapVp"); if (vp) vp.setAttribute("transform", `translate(${view.tx},${view.ty}) scale(${view.s})`);
+  const z = $("zoomPct"); if (z) z.textContent = Math.round(view.s * 100) + "%";
+}
+function fitView(maxS){
+  const host = $("mapView"), m = lastModel; if (!host || !m) return;
+  const w = host.clientWidth, h = host.clientHeight, bw = m.maxX - m.minX, bh = m.maxY - m.minY;
+  view.s = Math.max(0.25, Math.min(maxS || 1.5, w / bw, h / bh));
+  view.tx = Math.round((w - bw * view.s) / 2 - m.minX * view.s);
+  view.ty = Math.round(Math.max(0, (h - bh * view.s) / 2) - m.minY * view.s);
+  applyView();
+}
+function zoomAt(cx, cy, f){
+  const svg = $("mapSvg"); if (!svg) return;
+  const r = svg.getBoundingClientRect(), px = cx - r.left, py = cy - r.top;
+  const s2 = Math.max(0.25, Math.min(3, view.s * f));
+  const mx = (px - view.tx) / view.s, my = (py - view.ty) / view.s;
+  view.s = s2; view.tx = px - mx * s2; view.ty = py - my * s2;
+  applyView();
+}
+function zoomCenter(f){ const svg = $("mapSvg"); if (!svg) return; const r = svg.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, f); }
+function toMap(cx, cy){ const r = $("mapSvg").getBoundingClientRect(); return [(cx - r.left - view.tx) / view.s, (cy - r.top - view.ty) / view.s]; }
+const snap = v => Math.round(v / 8) * 8;
+
+/* ---------- connecting ---------- */
+const canParent = k => k === "router" || k === "sw";
+const canChild = k => k === "sw" || k === "ap" || k === "dev" || k === "oth";
+function toRouter(swName){ let cur = spec.switches.find(s => s.name === swName), n = 0; while (cur && n++ < 64){ if (cur.link.to === "router") return true; cur = spec.switches.find(s => s.name === cur.link.to); } return false; }
+function linkOfId(id){ const o = objOf(id); return o && o.obj.link ? o.obj.link : null; }
+function applyPortForChild(to, port, childId){
+  if (!port) return;
+  const sw = spec.switches.find(s => s.name === to);
+  const p = to === "router" ? spec.ports.find(x => x.name === port) : sw && isManaged(sw) ? sw.ports.find(x => x.name === port) : null;
+  if (!p) return;
+  if (whoIsOn(to, port).filter(n => n !== nameOf(childId)).length) return;
+  const k = kindOf(childId), o = objOf(childId);
+  if (k === "ap" || (k === "sw" && isManaged(o.obj))){ p.mode = "trunk"; p.vlan = spec.mgmtVlan; }
+  else if (k === "sw"){ if (p.mode !== "access"){ p.mode = "access"; p.vlan = lanVlanId(); } }
+  else if (k === "dev"){ p.mode = "access"; p.vlan = o.obj.vlan; }
+  else if (k === "oth" && o.obj.vlan){ p.mode = "access"; p.vlan = o.obj.vlan; }
+}
+function addPlanned(a, b){
+  const ex = spec.map.planned.find(p => (p.from === a && p.to === b) || (p.from === b && p.to === a));
+  if (ex){ selection = new Set(["p:" + ex.id]); renderSidePanel(); drawMap(); toast("There's already a planned line between those two."); return; }
+  const id = randId();
+  spec.map.planned.push({ id, from: a, to: b, bends: [], label: "" });
+  selection = new Set(["p:" + id]);
+  commit(`planned line ${nameOf(a)} – ${nameOf(b)}`);
+  renderSidePanel(); drawMap();
+}
+function doConnect(a, b, mode){
+  if (a === b) return;
+  const A = kindOf(a), B = kindOf(b);
+  const plannedOnly = [A, B].some(k => k === "note" || k === "modem");
+  if (mode === "planned" || plannedOnly){
+    if (mode !== "planned") toast("Note boxes and the modem take planned lines only, so that's drawn as a planned line.");
+    addPlanned(a, b); return;
+  }
+  let parent = null, child = null, to = null;
+  const isEnd = k => k === "dev" || k === "oth";
+  if ((A === "wifi" && isEnd(B)) || (B === "wifi" && isEnd(A))){ child = A === "wifi" ? b : a; parent = "wifi"; to = WIFI_ROAM; }
+  else if ((A === "ap" && isEnd(B)) || (B === "ap" && isEnd(A))){ child = A === "ap" ? b : a; parent = A === "ap" ? a : b; to = WIFI_AP + nameOf(parent); }
+  else if (canParent(A) && canParent(B)){
+    if (A === "router"){ parent = a; child = b; } else if (B === "router"){ parent = b; child = a; }
+    else { const ra = toRouter(nameOf(a)), rb = toRouter(nameOf(b)); if (rb && !ra){ parent = b; child = a; } else { parent = a; child = b; } }
+  }
+  else if (canParent(A) && canChild(B)){ parent = a; child = b; }
+  else if (canParent(B) && canChild(A)){ parent = b; child = a; }
+  if (!parent){ toast("Connect devices to the router, a switch, or an access point (for Wi-Fi). Use a planned line for anything else."); return; }
+  if (!to) to = parent === "router" ? "router" : nameOf(parent);
+  // a switch can't plug into something downstream of itself
+  if (kindOf(child) === "sw" && kindOf(parent) === "sw"){
+    let cur = spec.switches.find(s => s.name === nameOf(parent)), n = 0;
+    while (cur && n++ < 64){ if (cur.name === nameOf(child)){ toast(`That would make a loop: ${nameOf(parent)} already connects through ${nameOf(child)}.`); return; } cur = spec.switches.find(s => s.name === cur.link.to); }
+  }
+  const co = objOf(child), link = co.obj.link;
+  if (kindOf(child) === "ap" && isMesh(co.obj)){ co.obj.uplink = "wired"; toast(`${co.obj.name} switched from Mesh to Wired.`); }
+  else if (link && link.to && link.to !== to){
+    const where = isWifiLink(link.to) ? wifiLabel(link.to) : link.to + (link.port ? " " + link.port : "");
+    if (!confirm(`${co.obj.name} is already connected to ${where}. Move it to ${nameOf(parent)}?`)) return;
+  }
+  let port = "";
+  if (!isWifiLink(to)){
+    const pc = portChoices(to);
+    const free = pc.find(([n]) => !whoIsOn(to, n).filter(w => w !== co.obj.name).length);
+    port = pc.length ? (free || pc[0])[0] : "";
+    if (pc.length && !free) toast(`No free port on ${nameOf(parent)}. Pick one in the connection box.`);
+  }
+  co.obj.link = { to, port, note: (link && link.to === to && link.note) || "" };
+  applyPortForChild(to, port, child);
+  delete spec.map.bends[child];
+  selection = new Set(["e:" + child]);
+  commit(`connected ${co.obj.name} to ${nameOf(parent)}`);
+  renderAll();
+}
+function disconnect(childId){
+  const o = objOf(childId); if (!o || !o.obj.link) return;
+  o.obj.link = { to: "", port: "" };
+  delete spec.map.bends[childId];
+  selection = new Set([childId]);
+}
+function deleteSelection(){
+  const ids = [...selection]; if (!ids.length) return;
+  const fixed = ids.filter(id => id === "router" || id === "modem" || id === "wifi");
+  const nodes = ids.filter(id => !fixed.includes(id) && !id.startsWith("e:") && !id.startsWith("p:"));
+  const real = nodes.filter(id => kindOf(id) !== "note");
+  if (real.length && !confirm(`Delete ${real.map(nameOf).join(", ")} from the plan?`)) return;
+  let did = [];
+  for (const id of ids){
+    if (id.startsWith("p:")){ spec.map.planned = spec.map.planned.filter(p => "p:" + p.id !== id); did.push("a planned line"); continue; }
+    if (id.startsWith("e:")){ disconnect(id.slice(2)); did.push("cable to " + nameOf(id.slice(2))); continue; }
+    if (fixed.includes(id)) continue;
+    const o = objOf(id); if (!o) continue;
+    const name = o.obj.name || "note box";
+    const arr = getPath(spec, o.coll); arr.splice(arr.indexOf(o.obj), 1);
+    if (o.coll === "switches" || o.coll === "aps") renameEverywhere(name, "");
+    forgetNode(id); did.push(name);
+  }
+  if (fixed.length && !did.length){ toast("The modem, the router and the Wi-Fi cloud can't be deleted."); return; }
+  selection = new Set();
+  if (did.length) commit("deleted " + did.join(", "));
+  renderAll();
 }
 
-/* ---------- add panel ---------- */
-function addTargets(){ return [["router", "router"]].concat(spec.switches.map(s => [s.name, s.name + (isManaged(s) ? "" : " (unmanaged)")])); }
+/* ---------- side panel: add, or edit what's selected ---------- */
+const PF = (label, html, info) => F(label, html, info);
+function openCard(secId){ const s = $(secId); if (s){ s.scrollIntoView({ behavior: "smooth", block: "start" }); } }
+function nodeEditor(id){
+  const k = kindOf(id), o = objOf(id);
+  const apOpts = PRESETS.filter(p => p.role === "ap").map(p => [p.id, p.name]).concat([["read", "Read from device"], ["custom", "Custom"]]);
+  const routerOpts = PRESETS.filter(p => p.role === "router").map(p => [p.id, p.name]).concat([["read", "Read from device"], ["custom", "Custom"]]);
+  const del = `<button type="button" class="small del" data-act="mapDelete">Delete</button>`;
+  const edgeBtn = o && o.obj.link && o.obj.link.to ? `<button type="button" class="small" data-act="mapSelect" data-id="e:${esc(id)}">Edit its connection</button>` : "";
+  const hint = `<p class="note">Drag the round handle on the right of the box to another box to connect it.</p>`;
+  if (k === "modem") return `<h3>${iconHtml("modem")} Modem</h3><p class="note">Your internet connection. The planner doesn't configure it; if it's a modem and router in one, turn on its bridge mode on cutover day.</p>`;
+  if (k === "wifi") return `<h3>${iconHtml("cloud")} Wi-Fi</h3><p class="note">Devices set to "Wi-Fi" or "Wi-Fi (roams between APs)" hang off this cloud, which every access point serves. To show which AP a device usually uses, connect it to that AP instead.</p>`;
+  if (k === "router") return `<h3>${iconHtml("router")} Router</h3>${PF("Hostname", inp("hostname", "text", 'data-rerender="1"'), "hostname")}${PF("Model", sel("router.model", routerOpts, "text", 'data-rerender="1"'), "routerModel")}${hint}<div class="pbtns"><button type="button" class="small" data-act="mapOpen" data-sec="secHardware">Full settings</button></div>`;
+  if (!o) return "";
+  const p = o.path;
+  if (k === "sw"){
+    const sw = o.obj;
+    return `<h3>${iconHtml(isManaged(sw) ? "switch" : "unmanaged")} ${esc(sw.name)}</h3>
+      ${PF("Name", inp(p + ".name", "text", 'data-rerender="1"'), "apName")}
+      ${PF("Type", sel(p + ".type", Object.entries(SWITCH_TYPES), "text", 'data-rerender="1"'), "swType")}
+      ${isManaged(sw) ? PF("Address (host)", inp(p + ".host", "int", 'min="2" max="254" data-rerender="1"'), "swHost") : ""}
+      ${PF("Plugged into", linkFields(p + ".link", sw.name), "link")}
+      ${isManaged(sw) ? PF("Uplink port", sel(p + ".uplinkPort", sw.ports.map(x => [x.name, x.name]), "text", 'data-rerender="1"'), "swUplink") : ""}
+      ${hint}<div class="pbtns">${edgeBtn}<button type="button" class="small" data-act="mapOpen" data-sec="secHardware">Full settings</button>${del}</div>`;
+  }
+  if (k === "ap"){
+    const a = o.obj;
+    return `<h3>${iconHtml("ap")} ${esc(a.name)}</h3>
+      ${PF("Name", inp(p + ".name", "text", 'data-rerender="1"'), "apName")}
+      ${PF("Model", sel(p + ".model", apOpts, "text", 'data-rerender="1"'), "apModel")}
+      ${PF("Host number", inp(p + ".host", "int", 'min="2" max="254" data-rerender="1"'), "apHost")}
+      ${PF("Uplink", sel(p + ".uplink", [["wired", "Wired"], ["mesh", "Mesh (no cable yet)"]], "text", 'data-rerender="1"'), "apUplink")}
+      ${isMesh(a) ? PF("Mesh carries", sel(p + ".meshVlan", vlanOpts(), "int", 'data-rerender="1"'), "apMeshVlan") : PF("Plugged into", linkFields(p + ".link", a.name), "link")}
+      ${hint}<div class="pbtns">${isMesh(a) ? "" : edgeBtn}<button type="button" class="small" data-act="mapOpen" data-sec="secHardware">Full settings</button>${del}</div>`;
+  }
+  if (k === "dev"){
+    const l = o.obj;
+    return `<h3>${iconHtml("device")} ${esc(l.name)}</h3>
+      ${PF("Name", inp(p + ".name", "text", 'data-rerender="1"'), "leaseName")}
+      ${PF("MAC address", inp(p + ".mac", "text", 'class="mono" placeholder="aa:bb:cc:dd:ee:ff"'), "leaseMac")}
+      ${PF("VLAN", sel(p + ".vlan", vlanOpts(), "int", 'data-rerender="1"'), "leaseVlan")}
+      ${PF("Host number", inp(p + ".host", "int", 'min="2" max="254" data-rerender="1"'), "leaseHost")}
+      ${PF("Plugged into", linkFields(p + ".link", "", true), "link")}
+      <div class="pbtns">${edgeBtn}<button type="button" class="small" data-act="mapOpen" data-sec="secLeases">Full list</button>${del}</div>`;
+  }
+  if (k === "oth"){
+    const d = o.obj;
+    return `<h3>${iconHtml(d.type === "other" ? "other" : d.type)} ${esc(d.name)} <span class="muted" style="font:13px var(--body)">visual only</span></h3>
+      ${PF("Name", inp(p + ".name", "text", 'data-rerender="1"'))}
+      ${PF("Type", sel(p + ".type", OTHER_TYPES, "text", 'data-rerender="1"'), "otherType")}
+      ${d.type === "other" ? PF("Your type name", inp(p + ".custom", "text", 'data-rerender="1"')) : ""}
+      ${PF("Network", sel(p + ".vlan", [["", "Not set"]].concat(vlanOpts()), "intOrNull", 'data-rerender="1"'))}
+      ${PF("Plugged into", linkFields(p + ".link", "", true), "link")}
+      ${PF("Note", inp(p + ".note", "text", 'data-rerender="1"'))}
+      <div class="pbtns">${edgeBtn}<button type="button" class="small" data-act="reserveOther" data-i="${o.i}">Reserve an address</button>${del}</div>`;
+  }
+  if (k === "note"){
+    const nb = o.obj;
+    return `<h3>${iconHtml(nb.icon || "note")} Note box</h3>
+      <label class="f"><span class="lab">Text ${ib("noteBox")}</span><textarea data-k="${p}.text" data-t="text" rows="3" style="min-height:70px;font-family:var(--body)">${esc(nb.text)}</textarea></label>
+      <div><span class="muted" style="font-size:12px;font-weight:600">Icon</span><div class="iconpick" role="radiogroup" aria-label="Icon">${NOTE_ICONS.map(([v, l]) => `<button type="button" role="radio" aria-checked="${(nb.icon || "") === v}" data-act="mapNoteIcon" data-icon="${v}" title="${l}" aria-label="${l}">${v ? iconHtml(v, 20) : "—"}</button>`).join("")}</div></div>
+      <div class="checks" style="margin:4px 0">${chk(p + ".inList", "Show in the Other devices list", "", 'data-rerender="1"')}</div>
+      <p class="note">Note boxes take planned lines: drag the round handle to another box.</p>
+      <div class="pbtns">${del}</div>`;
+  }
+  return "";
+}
+function edgeEditor(id){
+  const childId = id.slice(2), o = objOf(childId); if (!o) return "";
+  const c = o.obj, link = c.link || {};
+  const k = kindOf(childId);
+  const lp = o.path + ".link";
+  let body = "";
+  if (k === "ap" && isMesh(c)){
+    body = `<p class="note">${esc(c.name)} reaches the router over a wireless mesh link, carrying VLAN ${esc(c.meshVlan)}.</p>${PF("Uplink", sel(o.path + ".uplink", [["wired", "Wired"], ["mesh", "Mesh (no cable yet)"]], "text", 'data-rerender="1"'), "apUplink")}`;
+  } else {
+    body += PF("Plugged into", linkFields(lp, k === "sw" ? c.name : "", k === "dev" || k === "oth"), "link");
+    if (!isWifiLink(link.to) && link.to){
+      const sw = spec.switches.find(s => s.name === link.to);
+      let portPath = null;
+      if (link.to === "router"){ const i = spec.ports.findIndex(p => p.name === link.port); if (i >= 0) portPath = `ports.${i}`; }
+      else if (sw && isManaged(sw)){ const si = spec.switches.indexOf(sw), pi = sw.ports.findIndex(p => p.name === link.port); if (pi >= 0) portPath = `switches.${si}.ports.${pi}`; }
+      if (portPath) body += `<div class="grid" style="grid-template-columns:1fr 1fr">${PF("Port mode", sel(portPath + ".mode", [["access", "Access"], ["trunk", "Trunk"], ["unused", "Unused"]], "text", 'data-rerender="1"'), "portMode")}${PF("VLAN (untagged)", sel(portPath + ".vlan", vlanOpts(), "int", 'data-rerender="1"'), "portVlan")}</div>`;
+      else if (sw) { const f = portCarries(spec, link.to, link.port); body += `<p class="note">${esc(sw.name)} is unmanaged: ${f && f.vlan ? `this lands on VLAN ${f.vlan}` : "its network isn't known until it's connected"}.</p>`; }
+      if (k === "sw" && isManaged(c)) body += PF(`Port on ${esc(c.name)}`, sel(o.path + ".uplinkPort", c.ports.map(x => [x.name, x.name]), "text", 'data-rerender="1"'), "swUplink");
+    }
+    body += PF("Cable note (shown on the map)", inp(lp + ".note", "text", 'placeholder="e.g. Cat6, wall jack 3" data-rerender="1"'), "cableNote");
+  }
+  const parentName = link.to ? (isWifiLink(link.to) ? wifiLabel(link.to) : link.to) : "nothing";
+  return `<h3>Connection</h3><p class="note" style="margin-top:-4px"><b>${esc(c.name)}</b> ← ${esc(parentName)}</p>${body}
+    <p class="note">Drag a square on the line to add a bend. Double-click a bend to remove it.</p>
+    <div class="pbtns"><button type="button" class="small" data-act="mapStraighten">Straighten</button>${k === "ap" && isMesh(c) ? "" : `<button type="button" class="small del" data-act="mapDisconnect">Disconnect</button>`}</div>`;
+}
+function plannedEditor(id){
+  const i = spec.map.planned.findIndex(p => "p:" + p.id === id); if (i < 0) return "";
+  const pl = spec.map.planned[i];
+  return `<h3>Planned line ${ib("plannedLine")}</h3><p class="note" style="margin-top:-4px">${esc(nameOf(pl.from))} – ${esc(nameOf(pl.to))}. For your notes only: scripts and checks ignore it.</p>
+    ${PF("Label", inp(`map.planned.${i}.label`, "text", 'placeholder="e.g. future run to the shop" data-rerender="1"'))}
+    <p class="note">Drag a square on the line to add a bend. Double-click a bend to remove it.</p>
+    <div class="pbtns"><button type="button" class="small" data-act="mapStraighten">Straighten</button><button type="button" class="small del" data-act="mapDelete">Delete</button></div>`;
+}
+function addTargets(wifi){
+  const t = [["router", "router"]].concat(spec.switches.map(s => [s.name, s.name + (isManaged(s) ? "" : " (unmanaged)")]));
+  if (wifi) t.push([WIFI, "Wi-Fi"], [WIFI_ROAM, "Wi-Fi (roams between APs)"], ...spec.aps.filter(a => a.enabled).map(a => [WIFI_AP + a.name, "Wi-Fi via " + a.name]));
+  return [["", "Not connected"]].concat(t);
+}
 function addPlan(){
   const st = addState;
-  if (!addTargets().some(([v]) => v === st.to)) st.to = "router";
+  if (st.type === "note") return { targets: [], unmanagedParent: false, wireless: false, pc: [], vlan: null, note: "A text box for the map, for things that don't exist yet. Join it to other boxes with planned lines.", warn: false, needsNet: false };
+  const wifiOk = st.type === "device" || st.type === "other";
+  const targets = addTargets(wifiOk);
+  if (!targets.some(([v]) => v === st.to)) st.to = "router";
   const sw = spec.switches.find(s => s.name === st.to);
-  const unmanagedParent = sw && !isManaged(sw);
-  const pc = portChoices(st.to);
-  if (!unmanagedParent && pc.length && !pc.some(([n]) => n === st.port)){
-    const free = pc.find(([n]) => !whoIsOn(st.to, n).length);
-    st.port = (free || pc[0])[0];
-  }
-  if (unmanagedParent) st.port = "";
-  const feed = portCarries(spec, st.to, st.port);
-  const taken = !unmanagedParent && st.port ? whoIsOn(st.to, st.port) : [];
-  if (st.vlan == null || !vlanById(st.vlan)) st.vlan = lanVlanId();
-  const needsNet = st.type === "unmanaged" || st.type === "device";
-  let vlan = st.vlan, change = null, note = "";
-  const where = st.to === "router" ? `router ${st.port}` : unmanagedParent ? st.to : `${st.to} port ${st.port}`;
-  if (unmanagedParent){
-    vlan = feed && feed.vlan ? feed.vlan : st.vlan;
-    note = feed && feed.vlan ? `${st.to} is unmanaged, so this lands on VLAN ${feed.vlan}.` : `${st.to} isn't connected yet, so its network isn't known.`;
-    if ((st.type === "ap" || st.type === "managed") && feed && feed.mode === "access") note += " An AP or managed switch here only gets that one network: feed the unmanaged switch from a trunk instead.";
-  } else if (taken.length){
-    note = `${where} already has ${taken.join(", ")}. Pick another port, or add a switch on that port first.`;
-  } else if (st.type === "ap" || st.type === "managed"){
-    change = { mode: "trunk", vlan: spec.mgmtVlan };
-    note = `${where} will be set to a trunk with VLAN ${spec.mgmtVlan} untagged, so ${st.type === "ap" ? "the AP" : "the switch"} gets every network.`;
-  } else {
-    change = { mode: "access", vlan: st.vlan };
-    note = st.type === "unmanaged" ? `An unmanaged switch passes one network, so ${where} will be set to VLAN ${st.vlan} only.` : `${where} will be set to VLAN ${st.vlan}, matching the device's reservation.`;
-  }
-  note += st.type === "device" ? " It's added to DHCP reservations; fill in its MAC there." : " It's added to Hardware too, so the scripts and runbook pick it up.";
-  return { unmanagedParent, pc, vlan, change, note, warn: taken.length > 0, needsNet };
+  const unmanagedParent = !!(sw && !isManaged(sw));
+  const wireless = isWifiLink(st.to);
+  const pc = st.to && !wireless ? portChoices(st.to) : [];
+  if (pc.length && !pc.some(([n]) => n === st.port)){ const free = pc.find(([n]) => !whoIsOn(st.to, n).length); st.port = (free || pc[0])[0]; }
+  if (!pc.length) st.port = "";
+  const feed = st.to && !wireless ? portCarries(spec, st.to, st.port) : null;
+  const taken = pc.length && st.port ? whoIsOn(st.to, st.port) : [];
+  if (st.vlan == null || !vlanById(st.vlan)) st.vlan = st.type === "other" ? null : lanVlanId();
+  const needsNet = st.type === "unmanaged" || st.type === "device" || st.type === "other";
+  const where = st.to === "router" ? `router ${st.port}` : unmanagedParent ? st.to : wireless ? wifiLabel(st.to) : `${st.to} port ${st.port}`;
+  let note = "", vlan = st.vlan;
+  if (st.type === "note") note = "A text box for the map, for things that don't exist yet. Join it to other boxes with planned lines.";
+  else if (!st.to) note = "It's added without a connection. Drag its round handle to another box later.";
+  else if (wireless) note = st.type === "device" ? "Make sure the device's network has Wi-Fi turned on." : "";
+  else if (unmanagedParent){ vlan = feed && feed.vlan ? feed.vlan : st.vlan; note = feed && feed.vlan ? `${st.to} is unmanaged, so this lands on VLAN ${feed.vlan}.` : `${st.to} isn't connected yet, so its network isn't known.`; }
+  else if (taken.length) note = `${where} already has ${taken.join(", ")}. Pick another port, or add a switch on that port first.`;
+  else if (st.type === "ap" || st.type === "managed") note = `${where} will be set to a trunk with VLAN ${spec.mgmtVlan} untagged, so ${st.type === "ap" ? "the AP" : "the switch"} gets every network.`;
+  else if (st.type === "other") note = st.vlan ? `${where} will be set to VLAN ${st.vlan}.` : `${where} keeps its current setting.`;
+  else note = st.type === "unmanaged" ? `An unmanaged switch passes one network, so ${where} will be set to VLAN ${st.vlan} only.` : `${where} will be set to VLAN ${st.vlan}, matching the device's reservation.`;
+  if (st.type === "device") note += " It's added to DHCP reservations; fill in its MAC there.";
+  else if (st.type === "other") note += " Visual only: no reserved address, never in the scripts.";
+  else if (st.type !== "note") note += " It's added to Hardware too, so the scripts and runbook pick it up.";
+  return { targets, unmanagedParent, wireless, pc, vlan, note: note.trim(), warn: taken.length > 0, needsNet };
 }
-function renderAddPanel(){
-  const el = $("addPanel");
-  if (!el) return;
-  if (!addState.open){ el.hidden = true; return; }
-  el.hidden = false;
+function addForm(){
   const plan = addPlan(), st = addState;
-  const types = [["managed", "Managed switch"], ["unmanaged", "Unmanaged switch"], ["ap", "Access point"], ["device", "Device"]];
-  const opt = (list, v) => list.map(([a, b]) => `<option value="${esc(a)}" ${String(a) === String(v) ? "selected" : ""}>${esc(b)}</option>`).join("");
-  el.innerHTML = `<div class="row-head"><h3>Add to map ${ib("mapAdd")}</h3><button type="button" class="small" data-act="mapClose" aria-label="Close the add panel">×</button></div>
+  const types = [["managed", "Managed switch"], ["unmanaged", "Unmanaged switch"], ["ap", "Access point"], ["device", "Device (reserved)"], ["other", "Other device"], ["note", "Note box"]];
+  const opt = (list, v) => list.map(([a, b]) => `<option value="${esc(a)}" ${String(a) === String(v ?? "") ? "selected" : ""}>${esc(b)}</option>`).join("");
+  const base = st.type === "unmanaged" ? "switch" : st.type === "managed" ? "sw" : st.type === "ap" ? "ap" : "device";
+  let fields = "";
+  if (st.type === "note"){
+    fields = `<label class="f"><span class="lab">Text</span><textarea data-add="noteText" rows="3" style="min-height:70px;font-family:var(--body)" placeholder="Future switch">${esc(st.noteText)}</textarea></label>
+      <div><span class="muted" style="font-size:12px;font-weight:600">Icon</span><div class="iconpick" role="radiogroup" aria-label="Icon">${NOTE_ICONS.map(([v, l]) => `<button type="button" role="radio" aria-checked="${st.noteIcon === v}" data-act="mapAddIcon" data-icon="${v}" title="${l}" aria-label="${l}">${v ? iconHtml(v, 20) : "—"}</button>`).join("")}</div></div>`;
+  } else {
+    fields = `<label class="f"><span class="lab">Name</span><input type="text" data-add="name" value="${esc(st.name)}" placeholder="${esc(uniqueName(base))}"></label>`;
+    if (st.type === "other") fields += `<div class="grid" style="grid-template-columns:1fr 1fr"><label class="f"><span class="lab">Type</span><select data-add="otherType">${opt(OTHER_TYPES, st.otherType)}</select></label>${st.otherType === "other" ? `<label class="f"><span class="lab">Your type name</span><input type="text" data-add="custom" value="${esc(st.custom)}"></label>` : ""}</div>`;
+    fields += `<div class="grid" style="grid-template-columns:1fr 1fr">
+      <label class="f"><span class="lab">Connect to</span><select data-add="to">${opt(plan.targets, st.to)}</select></label>
+      <label class="f"><span class="lab">Port</span>${plan.pc.length ? `<select data-add="port">${opt(plan.pc, st.port)}</select>` : `<select disabled><option>${plan.wireless ? "wireless" : st.to ? "any port" : "—"}</option></select>`}</label></div>`;
+    if (plan.needsNet) fields += `<label class="f"><span class="lab">Network ${st.type === "other" ? "(optional)" : "it carries"}</span><select data-add="vlan" ${plan.unmanagedParent && st.type !== "other" ? "disabled" : ""}>${opt((st.type === "other" ? [["", "Not set"]] : []).concat(vlanOpts()), plan.vlan)}</select></label>`;
+  }
+  return `<div class="row-head"><h3>Add to map ${ib("mapAdd")}</h3><button type="button" class="small" data-act="mapClose" aria-label="Close the add panel">×</button></div>
     <div class="typegrid" role="radiogroup" aria-label="What are you adding?">${types.map(([k, l]) => `<button type="button" role="radio" aria-checked="${st.type === k}" data-act="mapType" data-type="${k}">${l}</button>`).join("")}</div>
-    <label class="f"><span class="lab">Name</span><input type="text" data-add="name" value="${esc(st.name)}" placeholder="${esc(uniqueName(st.type === "unmanaged" ? "switch" : st.type === "managed" ? "sw" : st.type === "ap" ? "ap" : "device"))}"></label>
-    <div class="grid" style="grid-template-columns:1fr 1fr">
-      <label class="f"><span class="lab">Connect to</span><select data-add="to">${opt(addTargets(), st.to)}</select></label>
-      <label class="f"><span class="lab">Port</span>${plan.unmanagedParent ? `<select disabled><option>any port</option></select>` : `<select data-add="port">${opt(plan.pc, st.port)}</select>`}</label>
-    </div>
-    ${plan.needsNet ? `<label class="f"><span class="lab">Network it carries</span><select data-add="vlan" ${plan.unmanagedParent ? "disabled" : ""}>${opt(vlanOpts(), plan.vlan)}</select></label>` : ""}
+    ${fields}
     <p class="note ${plan.warn ? "warn" : ""}" aria-live="polite">${esc(plan.note)}</p>
     <div style="display:flex;gap:8px"><button type="button" class="primary" data-act="mapAdd" style="flex:1;justify-content:center" ${plan.warn ? "disabled" : ""}>Add to map</button><button type="button" data-act="mapClose">Cancel</button></div>`;
 }
+function renderSidePanel(){
+  const el = $("sidePanel"); if (!el) return;
+  const ids = [...selection];
+  let html = "";
+  if (ids.length === 1){ const id = ids[0]; html = id.startsWith("e:") ? edgeEditor(id) : id.startsWith("p:") ? plannedEditor(id) : nodeEditor(id); }
+  else if (ids.length > 1){
+    const nodesSel = ids.filter(id => !id.startsWith("e:") && !id.startsWith("p:"));
+    html = `<h3>${ids.length} selected</h3><p class="note">${esc(ids.map(id => id.startsWith("e:") ? "cable to " + nameOf(id.slice(2)) : id.startsWith("p:") ? "planned line" : nameOf(id)).join(", "))}</p>
+      ${nodesSel.length === 2 ? `<button type="button" class="primary" data-act="mapConnect">Connect these two (${drawMode === "planned" ? "planned line" : "network cable"})</button>` : `<p class="note">Select exactly two boxes to connect them.</p>`}
+      <div class="pbtns"><button type="button" class="small" data-act="mapClear">Clear selection</button><button type="button" class="small del" data-act="mapDelete">Delete selected</button></div>`;
+  }
+  else if (addState.open) html = addForm();
+  el.hidden = !html;
+  el.innerHTML = html;
+}
 function renderMapCard(){
-  $("secMap").innerHTML = `<div class="row-head"><h2>Network map <span class="badge new">NEW</span> ${ib("map")}</h2>
+  $("secMap").innerHTML = `<div class="row-head"><h2>Network map ${ib("map")}</h2>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="${addState.open ? "primary" : ""}" data-act="mapToggle" aria-expanded="${addState.open}">+ Add switch or device</button><button type="button" data-act="mapTidy">Tidy layout</button>${ib("mapTidy")}</div></div>
-    <p class="help">Drawn from your plan: each line shows the port it uses and the networks it carries. Drag boxes to tidy it up; positions are saved with your plan. Unmanaged switches have a dashed border.</p>
-    <div class="mapwrap"><div class="mapview" id="mapView"></div><div class="addpanel" id="addPanel"></div></div>
+    <p class="help">Click a box or line to edit it. Drag a selected box's round handle to another box to connect them. Drag empty space to pan; Ctrl+scroll or the buttons to zoom.</p>
+    <div class="maptools" role="toolbar" aria-label="Map tools">
+      <div class="seg" role="group" aria-label="Zoom"><button type="button" data-act="mapZoomOut" aria-label="Zoom out">−</button><span id="zoomPct" class="zpct" aria-live="polite">100%</span><button type="button" data-act="mapZoomIn" aria-label="Zoom in">+</button><button type="button" data-act="mapFit">Fit</button></div>
+      <label class="c"><input type="checkbox" id="wheelZoom" ${wheelZoom ? "checked" : ""}> Scroll wheel zooms map</label>${ib("wheelZoom")}
+      <span class="sp"></span>
+      <span class="muted" style="font-size:13px">Draw</span><div class="seg" role="group" aria-label="What connecting draws">${[["network", "Network cable"], ["planned", "Planned line"]].map(([v, l]) => `<button type="button" data-act="mapDraw" data-mode="${v}" aria-pressed="${drawMode === v}">${l}</button>`).join("")}</div>${ib("drawMode")}
+      <button type="button" id="btnConnect" data-act="mapConnect" disabled>Connect</button>${ib("connect")}
+    </div>
+    <div class="mapwrap"><div class="mapview" id="mapView" tabindex="-1"></div><div class="addpanel" id="sidePanel" hidden></div></div>
     <div class="legend" id="mapLegend"></div>
     <div class="exportbar"><b>Export</b> ${ib("mapExport")}<button type="button" class="small" data-act="mapPng">PNG</button><button type="button" class="small" data-act="mapSvg">SVG</button><button type="button" class="small primary" data-act="mapDxf">DXF for CAD</button>
-      <span class="muted" style="font-size:13px">SVG and DXF keep exact coordinates on separate layers. DXF is in inches, 1 inch per 100 map pixels.</span></div>`;
-  renderAddPanel();
+      <span class="muted" style="font-size:13px">Exports show the whole map. SVG and DXF keep exact coordinates on separate layers; DXF is in inches, 1 inch per 100 map pixels.</span></div>`;
+  renderSidePanel();
 }
 
+/* ---------- events ---------- */
+function selectOnly(id){ selection = new Set(id ? [id] : []); renderSidePanel(); drawMap(); }
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   const act = b.dataset.act; if (!act || !act.startsWith("map")) return;
   e.preventDefault();
+  const one = selection.size === 1 ? [...selection][0] : "";
   switch (act){
-    case "mapToggle": addState.open = !addState.open; renderMapCard(); drawMap(); if (addState.open) $("addPanel").querySelector("[data-add=name]").focus(); return;
+    case "mapToggle": addState.open = !(addState.open && !selection.size); if (addState.open) selection = new Set(); renderMapCard(); drawMap(); if (addState.open){ const f = $("sidePanel").querySelector("[data-add]"); if (f) f.focus(); } return;
     case "mapClose": addState.open = false; renderMapCard(); drawMap(); return;
-    case "mapType": addState.type = b.dataset.type; renderAddPanel(); return;
-    case "mapTidy": if (Object.keys(spec.map.pos).length && !confirm("Put every box back in its automatic position?")) return; spec.map.pos = {}; drawMap(); return;
+    case "mapType": addState.type = b.dataset.type; renderSidePanel(); return;
+    case "mapAddIcon": addState.noteIcon = b.dataset.icon; renderSidePanel(); return;
+    case "mapTidy": if ((Object.keys(spec.map.pos).length || Object.keys(spec.map.bends).length) && !confirm("Put every box back in its automatic position and straighten every cable?")) return; spec.map.pos = {}; spec.map.bends = {}; for (const p of spec.map.planned) p.bends = []; commit("tidied the map layout"); drawMap(); fitView(1); return;
     case "mapAdd": doAdd(); return;
+    case "mapZoomIn": zoomCenter(1.25); return;
+    case "mapZoomOut": zoomCenter(0.8); return;
+    case "mapFit": fitView(1.5); return;
+    case "mapDraw": drawMode = b.dataset.mode; document.querySelectorAll('[data-act="mapDraw"]').forEach(x => x.setAttribute("aria-pressed", String(x.dataset.mode === drawMode))); renderSidePanel(); return;
+    case "mapConnect": { const ns = [...selection].filter(id => !id.startsWith("e:") && !id.startsWith("p:")); if (ns.length === 2) doConnect(ns[0], ns[1], drawMode); return; }
+    case "mapClear": selectOnly(null); return;
+    case "mapSelect": selectOnly(b.dataset.id); return;
+    case "mapOpen": openCard(b.dataset.sec); return;
+    case "mapDelete": deleteSelection(); return;
+    case "mapDisconnect": if (one.startsWith("e:")){ const n = nameOf(one.slice(2)); disconnect(one.slice(2)); commit("disconnected " + n); renderAll(); } return;
+    case "mapStraighten":
+      if (one.startsWith("e:")) delete spec.map.bends[one.slice(2)];
+      if (one.startsWith("p:")){ const pl = spec.map.planned.find(p => "p:" + p.id === one); if (pl) pl.bends = []; }
+      commit("straightened a line"); drawMap(); renderSidePanel(); return;
+    case "mapNoteIcon": { const o = objOf(one); if (o){ o.obj.icon = b.dataset.icon; commit("note box: icon"); renderSidePanel(); drawMap(); } return; }
     case "mapSvg": download("network-map.svg", exportSvg(), "image/svg+xml"); return;
     case "mapPng": exportPng(); return;
     case "mapDxf": download("network-map.dxf", exportDxf(), "application/dxf"); return;
   }
 });
-document.addEventListener("input", e => { const k = e.target.dataset && e.target.dataset.add; if (k === "name") addState.name = e.target.value; });
+document.addEventListener("input", e => {
+  const k = e.target.dataset && e.target.dataset.add;
+  if (k === "name") addState.name = e.target.value;
+  if (k === "custom") addState.custom = e.target.value;
+  if (k === "noteText") addState.noteText = e.target.value;
+});
 document.addEventListener("change", e => {
-  const k = e.target.dataset && e.target.dataset.add; if (!k || k === "name") return;
+  if (e.target.id === "wheelZoom"){ wheelZoom = e.target.checked; try { localStorage.setItem("pt-wheelzoom", wheelZoom ? "1" : "0"); } catch (err) {} return; }
+  const k = e.target.dataset && e.target.dataset.add; if (!k || k === "name" || k === "custom" || k === "noteText") return;
   if (k === "to"){ addState.to = e.target.value; addState.port = ""; }
   if (k === "port") addState.port = e.target.value;
-  if (k === "vlan") addState.vlan = parseInt(e.target.value, 10);
-  renderAddPanel();
-  const again = $("addPanel").querySelector(`[data-add="${k}"]`); if (again) again.focus();
+  if (k === "vlan") addState.vlan = e.target.value === "" ? null : parseInt(e.target.value, 10);
+  if (k === "otherType") addState.otherType = e.target.value;
+  renderSidePanel();
+  const again = $("sidePanel").querySelector(`[data-add="${k}"]`); if (again) again.focus();
 });
 
 function doAdd(){
   const plan = addPlan(), st = addState;
-  const link = { to: st.to, port: plan.unmanagedParent ? "" : st.port };
+  if (st.type === "note"){
+    const id = randId(), host = $("mapView");
+    const [cx, cy] = host ? toMap(host.getBoundingClientRect().left + host.clientWidth / 2, host.getBoundingClientRect().top + host.clientHeight / 2) : [PAD, PAD];
+    spec.map.notes.push({ id, text: st.noteText.trim() || "Note", icon: st.noteIcon, inList: false });
+    spec.map.pos["note:" + id] = { x: snap(cx - NODE_W / 2), y: snap(cy - NODE_H / 2) };
+    st.noteText = "";
+    selection = new Set(["note:" + id]);
+    commit("added a note box");
+    renderAll(); return;
+  }
+  const link = { to: st.to, port: plan.unmanagedParent || plan.wireless ? "" : st.port };
   let name = (st.name || "").trim();
   const base = st.type === "unmanaged" ? "switch" : st.type === "managed" ? "sw" : st.type === "ap" ? "ap" : "device";
   if (!name) name = uniqueName(base);
   if (!/^[A-Za-z0-9-]{1,63}$/.test(name)){ alert("Names can use letters, digits and dashes only."); return; }
-  const taken = new Set(["router", ...spec.aps.map(a => a.name), ...spec.switches.map(s => s.name), ...spec.leases.map(l => l.name)]);
-  if (taken.has(name)){ alert(`${name} is already in the plan. Pick another name.`); return; }
-  if (plan.change){
-    const p = st.to === "router" ? spec.ports.find(x => x.name === st.port) : (spec.switches.find(s => s.name === st.to) || { ports: [] }).ports.find(x => x.name === st.port);
-    if (p){ p.mode = plan.change.mode; p.vlan = plan.change.vlan; }
+  if (allNames().has(name)){ alert(`${name} is already in the plan. Pick another name.`); return; }
+  let id;
+  if (st.type === "managed" || st.type === "unmanaged"){ const sw = newSwitch(st.type === "managed" ? "managed-web" : "unmanaged", link); sw.name = name; spec.switches.push(sw); id = "sw:" + name; }
+  else if (st.type === "ap"){ const ap = newAp(link); ap.name = name; spec.aps.push(ap); id = "ap:" + name; }
+  else if (st.type === "device"){ const vid = plan.vlan; spec.leases.push({ name, mac: "", vlan: vid, host: nextHost(vid, 20), link }); id = "dev:" + name; }
+  else {
+    if (!spec.others.on){ spec.others.on = true; toast("Other devices turned on."); }
+    const o = newOther(name, link); o.type = st.otherType; o.custom = st.otherType === "other" ? st.custom.trim() : ""; o.vlan = st.vlan;
+    spec.others.items.push(o); id = "oth:" + name;
   }
-  if (st.type === "managed" || st.type === "unmanaged"){ const sw = newSwitch(st.type === "managed" ? "managed-web" : "unmanaged", link); sw.name = name; spec.switches.push(sw); }
-  else if (st.type === "ap"){ const ap = newAp(link); ap.name = name; spec.aps.push(ap); }
-  else { const vid = plan.vlan; spec.leases.push({ name, mac: "", vlan: vid, host: nextHost(vid, 20), link }); }
-  addState.name = "";
+  if (!plan.warn && st.to && !plan.wireless) applyPortForChild(st.to, link.port, id);
+  if (st.type === "unmanaged" && link.port && !plan.warn){ const p = st.to === "router" ? spec.ports.find(x => x.name === link.port) : null; if (p && p.mode === "access") p.vlan = st.vlan; const sw2 = spec.switches.find(s => s.name === st.to); if (sw2 && isManaged(sw2)){ const q = sw2.ports.find(x => x.name === link.port); if (q && q.mode === "access") q.vlan = st.vlan; } }
+  st.name = ""; st.custom = "";
+  selection = new Set([id]);
+  commit("added " + name);
   renderAll();
-  const g = $("mapView").querySelector(`[data-node$=":${CSS.escape(name)}"]`);
-  if (g) g.focus();
 }
 
-/* ---------- dragging (mouse, touch, pen) and arrow keys ---------- */
+/* pointer handling: select, move, connect, bend, pan, pinch */
+function lineById(ref){ return ref.startsWith("e:") ? (lastModel.edges.find(e => e.id === ref)) : lastModel.planned.find(p => p.id === ref); }
+function bendsArray(ref, create){
+  if (ref.startsWith("e:")){ const c = ref.slice(2); if (!spec.map.bends[c] && create) spec.map.bends[c] = []; return spec.map.bends[c]; }
+  const pl = spec.map.planned.find(p => "p:" + p.id === ref); if (!pl) return null; if (!pl.bends) pl.bends = []; return pl.bends;
+}
 document.addEventListener("pointerdown", e => {
-  const g = e.target.closest && e.target.closest("#mapView .node"); if (!g || e.button > 0) return;
-  const n = lastModel.nodes.find(x => x.id === g.dataset.node); if (!n) return;
-  const svg = $("mapSvg"), pt = svg.getBoundingClientRect();
-  dragging = { id: n.id, dx: e.clientX - pt.left - n.x, dy: e.clientY - pt.top - n.y, moved: false };
-  g.classList.add("drag"); g.setPointerCapture && g.setPointerCapture(e.pointerId);
-  e.preventDefault();
+  const host = e.target.closest && e.target.closest("#mapView"); if (!host || e.button > 0) return;
+  pointers.set(e.pointerId, [e.clientX, e.clientY]);
+  host.setPointerCapture(e.pointerId);
+  if (pointers.size === 2){
+    const [p1, p2] = [...pointers.values()];
+    drag = { type: "pinch", d0: Math.hypot(p1[0] - p2[0], p1[1] - p2[1]), s0: view.s };
+    return;
+  }
+  const t = e.target;
+  const h = t.closest(".chandle"), v = t.closest(".vhandle"), mh = t.closest(".mhandle"), node = t.closest(".node"), hit = t.closest(".ehit");
+  if (h){ const n = lastModel.byId[h.dataset.handle]; drag = { type: "connect", from: n.id, x0: n.x + n.w + 14, y0: n.y + n.h / 2 }; e.preventDefault(); return; }
+  if (v){
+    const now = Date.now(), key = v.dataset.ref + "#" + v.dataset.idx;
+    if (lastVertexTap && lastVertexTap.key === key && now - lastVertexTap.t < 400){ lastVertexTap = null; removeBend(v.dataset.ref, +v.dataset.idx); e.preventDefault(); return; }
+    lastVertexTap = { key, t: now };
+    drag = { type: "vertex", ref: v.dataset.ref, idx: +v.dataset.idx, moved: false }; e.preventDefault(); return;
+  }
+  if (mh){
+    const ref = mh.dataset.ref, k = +mh.dataset.idx, line = lineById(ref);
+    const arr = bendsArray(ref, true);
+    if (ref.startsWith("e:") && !line.custom){ arr.length = 0; for (const q of line.pts.slice(1, -1)) arr.push([q[0], q[1]]); }
+    const a = line.pts[k], b = line.pts[k + 1];
+    arr.splice(k, 0, [snap((a[0] + b[0]) / 2), snap((a[1] + b[1]) / 2)]);
+    drag = { type: "vertex", ref, idx: k, moved: true };
+    drawMap(); e.preventDefault(); return;
+  }
+  if (node){
+    const id = node.dataset.node;
+    if (e.shiftKey){ selection.has(id) ? selection.delete(id) : selection.add(id); }
+    else if (!selection.has(id)) selection = new Set([id]);
+    const [mx, my] = toMap(e.clientX, e.clientY);
+    const group = [...selection].filter(s => lastModel.byId[s]);
+    drag = { type: "node", id, mx, my, orig: group.map(s => [s, lastModel.byId[s].x, lastModel.byId[s].y]), moved: false };
+    renderSidePanel(); drawMap();
+    const g = $("mapView").querySelector(`[data-node="${CSS.escape(id)}"]`); if (g) g.focus({ preventScroll: true });
+    return;
+  }
+  if (hit){
+    const id = hit.dataset.sel;
+    if (e.shiftKey){ selection.has(id) ? selection.delete(id) : selection.add(id); } else selection = new Set([id]);
+    renderSidePanel(); drawMap(); return;
+  }
+  drag = { type: "pan", sx: e.clientX, sy: e.clientY, tx0: view.tx, ty0: view.ty, moved: false };
 });
 document.addEventListener("pointermove", e => {
-  if (!dragging) return;
-  const svg = $("mapSvg"); if (!svg) return;
-  const pt = svg.getBoundingClientRect();
-  const x = Math.max(0, Math.round((e.clientX - pt.left - dragging.dx) / 8) * 8), y = Math.max(0, Math.round((e.clientY - pt.top - dragging.dy) / 8) * 8);
-  spec.map.pos[dragging.id] = { x, y }; dragging.moved = true;
-  drawMap();
-  const g = $("mapView").querySelector(`[data-node="${CSS.escape(dragging.id)}"]`); if (g) g.classList.add("drag");
+  if (!drag) return;
+  if (pointers.has(e.pointerId)) pointers.set(e.pointerId, [e.clientX, e.clientY]);
+  if (drag.type === "pinch"){
+    if (pointers.size < 2) return;
+    const [p1, p2] = [...pointers.values()];
+    const d = Math.hypot(p1[0] - p2[0], p1[1] - p2[1]);
+    zoomAt((p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2, (drag.s0 * d / drag.d0) / view.s);
+    return;
+  }
+  if (drag.type === "pan"){
+    const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+    if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+    view.tx = drag.tx0 + dx; view.ty = drag.ty0 + dy; applyView(); return;
+  }
+  const [mx, my] = toMap(e.clientX, e.clientY);
+  if (drag.type === "connect"){
+    const l = $("tempLine"); if (!l) return;
+    l.setAttribute("x1", drag.x0); l.setAttribute("y1", drag.y0); l.setAttribute("x2", mx); l.setAttribute("y2", my); l.setAttribute("visibility", "visible");
+    return;
+  }
+  if (drag.type === "vertex"){
+    const arr = bendsArray(drag.ref, true); if (!arr || !arr[drag.idx]) return;
+    arr[drag.idx] = [snap(mx), snap(my)]; drag.moved = true; drawMap(); return;
+  }
+  if (drag.type === "node"){
+    const dx = mx - drag.mx, dy = my - drag.my;
+    if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 4) return;
+    drag.moved = true;
+    for (const [id, x0, y0] of drag.orig) spec.map.pos[id] = { x: snap(x0 + dx), y: snap(y0 + dy) };
+    drawMap();
+  }
 });
-document.addEventListener("pointerup", () => { if (dragging){ dragging = null; drawMap(); } });
-document.addEventListener("keydown", e => {
-  const g = e.target.closest && e.target.closest("#mapView .node"); if (!g) return;
-  const d = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, -8], ArrowDown: [0, 8] }[e.key]; if (!d) return;
+document.addEventListener("pointerup", e => {
+  pointers.delete(e.pointerId);
+  if (!drag) return;
+  const d = drag;
+  if (d.type === "pinch"){ if (pointers.size < 2) drag = null; return; }
+  drag = null;
+  if (d.type === "connect"){
+    const l = $("tempLine"); if (l) l.setAttribute("visibility", "hidden");
+    const under = document.elementFromPoint(e.clientX, e.clientY);
+    const target = under && under.closest && under.closest("#mapView .node");
+    if (target && target.dataset.node !== d.from) doConnect(d.from, target.dataset.node, drawMode);
+    return;
+  }
+  if (d.type === "vertex" && d.moved){ commit("bent a line"); renderSidePanel(); return; }
+  if (d.type === "node" && d.moved){ commit("moved " + d.orig.map(o => nameOf(o[0])).join(", ")); return; }
+  if (d.type === "pan" && !d.moved && selection.size){ selection = new Set(); renderSidePanel(); drawMap(); }
+});
+document.addEventListener("pointercancel", e => { pointers.delete(e.pointerId); drag = null; const l = $("tempLine"); if (l) l.setAttribute("visibility", "hidden"); });
+/* double-click (or double-tap) a bend point to remove it; detected here because the map captures the pointer */
+let lastVertexTap = null;
+function removeBend(ref, idx){
+  const arr = bendsArray(ref, false); if (!arr) return;
+  arr.splice(idx, 1);
+  if (ref.startsWith("e:") && !arr.length) delete spec.map.bends[ref.slice(2)];
+  drag = null;
+  commit("removed a bend"); drawMap();
+}
+document.addEventListener("wheel", e => {
+  const host = e.target.closest && e.target.closest("#mapView"); if (!host) return;
+  if (!(e.ctrlKey || wheelZoom)) return;
   e.preventDefault();
-  const n = lastModel.nodes.find(x => x.id === g.dataset.node);
-  spec.map.pos[n.id] = { x: Math.max(0, n.x + d[0] * (e.shiftKey ? 4 : 1)), y: Math.max(0, n.y + d[1] * (e.shiftKey ? 4 : 1)) };
+  zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * (e.ctrlKey && Math.abs(e.deltaY) < 20 ? 0.01 : 0.0015)));
+}, { passive: false });
+document.addEventListener("keydown", e => {
+  const inMap = e.target.closest && e.target.closest("#mapView"); if (!inMap) return;
+  const g = e.target.closest(".node");
+  if (e.key === "Escape"){ selectOnly(null); return; }
+  if (e.key === "Delete" || e.key === "Backspace"){ e.preventDefault(); deleteSelection(); return; }
+  if (e.key === "+" || e.key === "="){ zoomCenter(1.25); return; }
+  if (e.key === "-"){ zoomCenter(0.8); return; }
+  if (!g) return;
+  if (e.key === "Enter" || e.key === " "){
+    e.preventDefault();
+    const id = g.dataset.node;
+    if (e.shiftKey){ selection.has(id) ? selection.delete(id) : selection.add(id); } else selection = new Set([id]);
+    renderSidePanel(); drawMap(); return;
+  }
+  const dd = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, -8], ArrowDown: [0, 8] }[e.key]; if (!dd) return;
+  e.preventDefault();
+  const id = g.dataset.node, ids = selection.has(id) ? [...selection].filter(s => lastModel.byId[s]) : [id];
+  for (const s of ids){ const n = lastModel.byId[s]; spec.map.pos[s] = { x: Math.max(-4000, n.x + dd[0] * (e.shiftKey ? 4 : 1)), y: Math.max(-4000, n.y + dd[1] * (e.shiftKey ? 4 : 1)) }; }
   drawMap();
+  window.__moveCommit && clearTimeout(window.__moveCommit);
+  window.__moveCommit = setTimeout(() => commit("moved " + ids.map(nameOf).join(", ")), 600);
 });
 
-/* ---------- export ---------- */
+/* ---------- export (the whole map, without selection or handles) ---------- */
 function resolvedSvg(){
   const cs = getComputedStyle(document.documentElement);
-  let s = mapSvg(lastModel || mapModel());
-  s = s.replace(/var\(--([a-zA-Z]+)\)/g, (_, n) => cs.getPropertyValue("--" + n).trim() || "#000");
-  s = s.replace(/<g class="node"[^>]*?transform/g, m => m.replace(/ tabindex="0"| role="img"/g, "")).replace(/ aria-label="[^"]*"/g, "");
-  s = s.replace('role="group" ', "");
+  const m = lastModel || mapModel();
+  const w = Math.round(m.maxX - m.minX), h = Math.round(m.maxY - m.minY);
   const bg = cs.getPropertyValue("--paper").trim();
-  return s.replace(/(<svg[^>]*>)/, `$1<rect width="100%" height="100%" fill="${bg}"/>`);
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${m.minX} ${m.minY} ${w} ${h}" font-family="Segoe UI, system-ui, sans-serif"><rect x="${m.minX}" y="${m.minY}" width="${w}" height="${h}" fill="${bg}"/>${mapLayers(m, false)}</svg>`;
+  s = s.replace(/color-mix\(in srgb, var\(--warn\) 55%, var\(--panel\)\)/g, cs.getPropertyValue("--warn").trim());
+  s = s.replace(/var\(--([a-zA-Z]+)\)/g, (_, n) => cs.getPropertyValue("--" + n).trim() || "#000");
+  s = s.replace(/ style="color:[^"]*"/g, ` style="color:${cs.getPropertyValue("--ink").trim()}"`);
+  return s;
 }
-function exportSvg(){ return `<?xml version="1.0" encoding="UTF-8"?>\n<!-- Network map from Potato Tornado Home Network Planner -->\n` + resolvedSvg(); }
+function exportSvg(){ return `<?xml version="1.0" encoding="UTF-8"?>\n<!-- Network map from Potato Tornado Home Network Planner v${PT_VERSION} -->\n` + resolvedSvg(); }
 function exportPng(){
   const m = lastModel || mapModel();
+  const w = Math.round(m.maxX - m.minX), h = Math.round(m.maxY - m.minY);
   const img = new Image();
   const url = URL.createObjectURL(new Blob([resolvedSvg()], { type: "image/svg+xml" }));
   img.onload = () => {
-    const c = document.createElement("canvas"); c.width = m.W * 2; c.height = m.H * 2;
-    const ctx = c.getContext("2d"); ctx.scale(2, 2); ctx.drawImage(img, 0, 0);
+    const c = document.createElement("canvas"); c.width = w * 2; c.height = h * 2;
+    const ctx = c.getContext("2d"); ctx.scale(2, 2); ctx.drawImage(img, 0, 0, w, h);
     URL.revokeObjectURL(url);
     c.toBlob(b => download("network-map.png", b), "image/png");
   };
   img.onerror = () => { URL.revokeObjectURL(url); alert("This browser couldn't draw the PNG. Try SVG instead."); };
   img.src = url;
 }
-/* DXF R12 (AC1009), the version nearly every CAD program reads. Inches: 100 map pixels = 1 inch. Y is flipped so up is up. */
+/* DXF R12 (AC1009), which nearly every CAD program reads. Inches: 100 map pixels = 1 inch. Y is flipped so up is up. */
 function exportDxf(){
   const m = lastModel || mapModel();
-  const S = 100, X = x => (x / S).toFixed(4), Y = y => ((m.H - y) / S).toFixed(4);
-  const ascii = s => String(s).replace(/[·–—]/g, "-").replace(/…/g, "...").replace(/[^\x20-\x7E]/g, "?");
+  const S = 100, X = x => ((x - m.minX) / S).toFixed(4), Y = y => ((m.maxY - y) / S).toFixed(4);
+  const ascii = s => String(s).replace(/[·–—]/g, "-").replace(/←/g, "<-").replace(/…/g, "...").replace(/[^\x20-\x7E]/g, "?");
   const out = [];
   const g = (code, val) => out.push(String(code), String(val));
-  const layers = [["PT_BOXES", 7], ["PT_LINKS_TRUNK", 7], ["PT_LINKS_ACCESS", 5], ["PT_LINKS_MESH", 8], ["PT_LINKS_OTHER", 1], ["PT_LABELS", 7]];
+  const layers = [["PT_BOXES", 7], ["PT_NOTES", 2], ["PT_LINKS_TRUNK", 7], ["PT_LINKS_ACCESS", 5], ["PT_LINKS_MESH", 8], ["PT_WIRELESS", 8], ["PT_LINKS_OTHER", 1], ["PT_PLANNED", 4], ["PT_LABELS", 7]];
   g(0, "SECTION"); g(2, "HEADER"); g(9, "$ACADVER"); g(1, "AC1009");
-  g(9, "$EXTMIN"); g(10, 0); g(20, 0); g(30, 0); g(9, "$EXTMAX"); g(10, X(m.W)); g(20, (m.H / S).toFixed(4)); g(30, 0); g(0, "ENDSEC");
+  g(9, "$EXTMIN"); g(10, 0); g(20, 0); g(30, 0); g(9, "$EXTMAX"); g(10, ((m.maxX - m.minX) / S).toFixed(4)); g(20, ((m.maxY - m.minY) / S).toFixed(4)); g(30, 0); g(0, "ENDSEC");
   g(0, "SECTION"); g(2, "TABLES");
   g(0, "TABLE"); g(2, "LTYPE"); g(70, 1); g(0, "LTYPE"); g(2, "CONTINUOUS"); g(70, 0); g(3, "Solid line"); g(72, 65); g(73, 0); g(40, 0.0); g(0, "ENDTAB");
   g(0, "TABLE"); g(2, "LAYER"); g(70, layers.length);
@@ -2904,27 +3953,31 @@ function exportDxf(){
   g(0, "ENDTAB"); g(0, "ENDSEC");
   g(0, "SECTION"); g(2, "ENTITIES");
   const line = (layer, x1, y1, x2, y2) => { g(0, "LINE"); g(8, layer); g(10, X(x1)); g(20, Y(y1)); g(30, 0); g(11, X(x2)); g(21, Y(y2)); g(31, 0); };
+  const poly = (layer, pts) => { for (let k = 0; k < pts.length - 1; k++) if (pts[k][0] !== pts[k + 1][0] || pts[k][1] !== pts[k + 1][1]) line(layer, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1]); };
   const text = (layer, x, y, h, s, center) => {
     g(0, "TEXT"); g(8, layer); g(10, X(x)); g(20, Y(y)); g(30, 0); g(40, (h / S).toFixed(4)); g(1, ascii(s));
     if (center){ g(72, 1); g(11, X(x)); g(21, Y(y)); g(31, 0); }
   };
   for (const n of m.nodes){
-    const x0 = n.x, y0 = n.y, x1 = n.x + NODE_W, y1 = n.y + NODE_H;
-    line("PT_BOXES", x0, y0, x1, y0); line("PT_BOXES", x1, y0, x1, y1); line("PT_BOXES", x1, y1, x0, y1); line("PT_BOXES", x0, y1, x0, y0);
+    const L = n.isNote ? "PT_NOTES" : "PT_BOXES";
+    poly(L, [[n.x, n.y], [n.x + n.w, n.y], [n.x + n.w, n.y + n.h], [n.x, n.y + n.h], [n.x, n.y]]);
     const three = n.tag || n.meta;
-    text("PT_LABELS", n.x + NODE_W / 2, n.y + (three ? 22 : 28), 14, n.title, true);
-    text("PT_LABELS", n.x + NODE_W / 2, n.y + (three ? 40 : 48), 11, n.sub, true);
-    if (three) text("PT_LABELS", n.x + NODE_W / 2, n.y + 58, 10, n.tag || n.meta, true);
+    text(n.isNote ? "PT_NOTES" : "PT_LABELS", n.x + n.w / 2, n.y + (three ? 22 : 28), 14, n.title, true);
+    if (n.sub) text(n.isNote ? "PT_NOTES" : "PT_LABELS", n.x + n.w / 2, n.y + (three ? 40 : 48), 11, n.sub, true);
+    if (three) text(n.isNote ? "PT_NOTES" : "PT_LABELS", n.x + n.w / 2, n.y + 58, 10, n.tag || n.meta, true);
   }
   for (const e of m.edges){
-    const layer = e.style === "trunk" || e.style === "wan" ? "PT_LINKS_TRUNK" : e.style === "access" ? "PT_LINKS_ACCESS" : e.style === "mesh" ? "PT_LINKS_MESH" : "PT_LINKS_OTHER";
-    for (let k = 0; k < e.pts.length - 1; k++) if (e.pts[k][0] !== e.pts[k + 1][0] || e.pts[k][1] !== e.pts[k + 1][1]) line(layer, e.pts[k][0], e.pts[k][1], e.pts[k + 1][0], e.pts[k + 1][1]);
+    const layer = e.style === "trunk" || e.style === "wan" ? "PT_LINKS_TRUNK" : e.style === "access" ? "PT_LINKS_ACCESS" : e.style === "mesh" ? "PT_LINKS_MESH" : e.style === "wifi" ? "PT_WIRELESS" : "PT_LINKS_OTHER";
+    poly(layer, e.pts);
     if (e.label) text("PT_LABELS", e.lx, e.ly, 11, e.label, false);
   }
+  for (const c of m.cloudLinks) poly("PT_WIRELESS", c);
+  for (const p of m.planned){ poly("PT_PLANNED", p.pts); if (p.label) text("PT_PLANNED", p.lx, p.ly, 11, p.label, false); }
   g(0, "ENDSEC"); g(0, "EOF");
   return out.join("\r\n") + "\r\n";
 }
 
+histReset();
 renderAll();
 route();
 

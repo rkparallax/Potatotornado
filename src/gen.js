@@ -13,6 +13,15 @@ function randPass(len){
   return s.replace(/(.{5})(?=.)/g, "$1-");
 }
 
+const PT_VERSION = "0.2.0";
+const REPO_URL = "https://github.com/rkparallax/Potatotornado";
+
+/* Wi-Fi "Plugged into" targets. "~" can't appear in a device name, so these never clash with one. */
+const WIFI = "~wifi", WIFI_ROAM = "~roam", WIFI_AP = "~ap:";
+const isWifiLink = to => typeof to === "string" && to.startsWith("~");
+const wifiApOf = to => typeof to === "string" && to.startsWith(WIFI_AP) ? to.slice(WIFI_AP.length) : "";
+const wifiLabel = to => to === WIFI ? "Wi-Fi" : to === WIFI_ROAM ? "Wi-Fi (roams between APs)" : wifiApOf(to) ? `Wi-Fi via ${wifiApOf(to)}` : to;
+
 /* ---------- hardware presets ----------
    Only devices someone has run these scripts on are marked tested. To add one, copy a row and fill in
    the values from the device's own /etc/board.json (the "Read from device" box shows them). */
@@ -38,12 +47,13 @@ function parseBoard(text){
     if (c === "{"){ if (depth === 0) start = i; depth++; }
     else if (c === "}" && depth > 0){ depth--; if (depth === 0){ try { objs.push(JSON.parse(t.slice(start, i + 1))); } catch (e) {} } }
   }
-  const r = { ok: false, board: "", model: "", release: "", lan: [], wan: "", bands: [], preset: null };
+  const r = { ok: false, board: "", model: "", release: "", kernel: "", lan: [], wan: "", bands: [], preset: null };
   for (const o of objs){
     if (o.board_name) r.board = o.board_name;
     if (typeof o.model === "string") r.model = o.model;
     if (o.model && typeof o.model === "object"){ if (o.model.id && !r.board) r.board = o.model.id; if (o.model.name && !r.model) r.model = o.model.name; }
     if (o.release && o.release.version) r.release = o.release.version;
+    if (typeof o.kernel === "string") r.kernel = o.kernel;
     const n = o.network || {};
     if (n.lan){ if (Array.isArray(n.lan.ports)) r.lan = n.lan.ports.slice(); else if (n.lan.device) r.lan = [n.lan.device]; }
     if (n.wan){ r.wan = n.wan.device || (Array.isArray(n.wan.ports) ? n.wan.ports[0] : "") || ""; }
@@ -61,7 +71,7 @@ function parseBoard(text){
 
 function defaultSpec(){
   return {
-    version: 2,
+    version: 3,
     hostname: "core-router",
     router: { model: "glinet,gl-mt6000", read: null, customLan: "lan1 lan2 lan3 lan4", customWan: "wan" },
     prefix: "10.10",
@@ -119,7 +129,8 @@ function defaultSpec(){
       { name: "pihole",   mac: "", vlan: 10, host: 53, link: { to: "", port: "" } },
       { name: "printer",  mac: "", vlan: 20, host: 30, link: { to: "", port: "" } }
     ],
-    map: { pos: {} },
+    others: { on: false, items: [] },
+    map: { pos: {}, bends: {}, planned: [], notes: [] },
     proton: { conf: "", bypass: "" },
     rules: [
       { on: false, name: "Example: server to one IoT device", src: "servers", dest: "iot", destIp: "10.10.30.40", port: "8080", proto: "tcp" }
@@ -153,6 +164,7 @@ const isManaged = sw => sw.type === "managed-web" || sw.type === "managed-openwr
 /* The port a thing plugs into, and what that port carries: { mode: access|trunk|unused|any, vlan, via } */
 function portCarries(spec, to, port, seen){
   seen = seen || new Set();
+  if (isWifiLink(to)) return { mode: "wifi", vlan: null, via: wifiLabel(to) };
   if (to === "router"){
     const p = spec.ports.find(x => x.name === port);
     return p ? { mode: p.mode, vlan: p.vlan, via: `router ${port}` } : null;
@@ -348,8 +360,18 @@ function analyze(spec){
   }
   // Links: what plugs in where
   const plugged = {};
-  const linkCheck = (who, link, needTrunk) => {
+  const linkCheck = (who, link, needTrunk, needWifiOk) => {
     if (!link || !link.to) return null;
+    if (isWifiLink(link.to)){
+      if (!needWifiOk) { errors.push(`${who} can't use a Wi-Fi uplink. For an AP without a cable, set its Uplink to Mesh.`); return null; }
+      const apn = wifiApOf(link.to);
+      if (apn){
+        const ap = spec.aps.find(x => x.name === apn);
+        if (!ap) { errors.push(`${who} connects through ${apn}, which isn't an AP in this plan.`); return null; }
+        if (!ap.enabled) warnings.push(`${who} connects through ${apn}, which is turned off.`);
+      }
+      return { mode: "wifi", vlan: null, via: wifiLabel(link.to), ap: apn };
+    }
     if (link.to !== "router" && !swNames.has(link.to)) { errors.push(`${who} connects to "${link.to}", which isn't the router or a switch in this plan.`); return null; }
     const sw = (spec.switches || []).find(x => x.name === link.to);
     const managedOrRouter = link.to === "router" || (sw && isManaged(sw));
@@ -383,13 +405,32 @@ function analyze(spec){
     if (!isManaged(sw) && feed.mode === "access" && byId[feed.vlan]) infos.push(`Switch ${sw.name} (unmanaged): everything plugged into it lands on VLAN ${feed.vlan} (${byId[feed.vlan].name}).`);
     if (!isManaged(sw) && feed.mode === "trunk") warnings.push(`Switch ${sw.name} (unmanaged) is on a trunk (${feed.via}). Devices on it land on VLAN ${feed.vlan}, and every tagged network also reaches every port. Fine for APs behind it; use an access port if only ordinary devices plug in.`);
   }
+  // a switch chain that leads back to itself
+  for (const sw of (spec.switches || [])){
+    let cur = sw, hops = 0;
+    while (cur && cur.link && cur.link.to && cur.link.to !== "router" && hops < 64){
+      cur = (spec.switches || []).find(x => x.name === cur.link.to); hops++;
+      if (cur === sw){ errors.push(`Switch ${sw.name} connects back to itself through other switches. That's a loop: each switch needs one path towards the router.`); break; }
+    }
+  }
+  let wifiMacs = 0;
   for (const l of spec.leases){
-    const feed = linkCheck(l.name, l.link, false);
+    const feed = linkCheck(l.name, l.link, false, true);
+    if (feed && feed.mode === "wifi"){
+      const v = byId[l.vlan];
+      if (v && (!v.ssid || !v.wifiOn)) warnings.push(`${l.name} is set to ${feed.via}, but VLAN ${l.vlan} (${v.name}) has no Wi-Fi network turned on.`);
+      const ap = feed.ap ? spec.aps.find(x => x.name === feed.ap) : null;
+      if (ap && isMesh(ap) && ap.meshVlan !== l.vlan) warnings.push(`${l.name} connects through ${ap.name}, but a meshed AP only serves VLAN ${ap.meshVlan}.`);
+      if (l.mac) wifiMacs++;
+      continue;
+    }
     if (!feed || !feed.vlan) continue;
     if (feed.mode === "trunk" || feed.mode === "access"){
       if (feed.vlan !== l.vlan) warnings.push(`${l.name} is plugged into ${feed.via}, which puts it on VLAN ${feed.vlan}, but its reservation is on VLAN ${l.vlan}. It will get an address from VLAN ${feed.vlan} instead.`);
     }
   }
+
+  if (wifiMacs) infos.push(`Wi-Fi reservations: phones, tablets and laptops use a random "private" MAC address on each network by default. Turn that off for your network on the device, or its reservation won't match.`);
 
   const radios = [];
   if (spec.routerRadio.on) radios.push(["router", spec.routerRadio.ch2, spec.routerRadio.ch5]);
@@ -420,7 +461,7 @@ function analyze(spec){
 function header(lines, title, a){
   lines.push("#!/bin/sh",
     `# ${title}`,
-    `# Generated ${new Date().toISOString().replace("T"," ").slice(0,16)} UTC by Potato Tornado Home Network Planner.`,
+    `# Generated ${new Date().toISOString().replace("T"," ").slice(0,16)} UTC by Potato Tornado Home Network Planner v${PT_VERSION}.`,
     "# Contains Wi-Fi passwords" + (a.usesProton ? " and a VPN private key" : "") + ": delete it from /tmp and your Downloads when you're done.",
     "#",
     "#   sh SCRIPT --dry-run   shows what would change (saved to /tmp/netplan-dryrun.txt), applies nothing",
@@ -932,7 +973,7 @@ function genSwitchTable(spec, a, sw){
   const ports = (sw.ports || []);
   const used = spec.vlans.filter(v => ports.some(p => p.mode === "trunk" || (p.mode === "access" && p.vlan === v.id)));
   P(`VLAN SETUP FOR ${sw.name.toUpperCase()} (managed switch, set up in its own web page)`);
-  P(`Generated ${new Date().toISOString().replace("T"," ").slice(0,16)} UTC by Potato Tornado Home Network Planner.`);
+  P(`Generated ${new Date().toISOString().replace("T"," ").slice(0,16)} UTC by Potato Tornado Home Network Planner v${PT_VERSION}.`);
   P("");
   P("1. Management address (usually under System > IP settings). Set it before the VLANs so you keep access:");
   P(`   Address ${ip(spec, mg.id, sw.host)}   Mask 255.255.255.0   Gateway ${gw(spec, mg)}   DNS ${gw(spec, mg)}`);
@@ -1193,4 +1234,4 @@ function generateAll(spec){
   return out;
 }
 
-if (typeof module !== "undefined") module.exports = { defaultSpec, generateAll, analyze, parseProton, parseBoard, PRESETS, deviceInfo, portCarries, SWITCH_TYPES };
+if (typeof module !== "undefined") module.exports = { defaultSpec, generateAll, analyze, parseProton, parseBoard, PRESETS, deviceInfo, portCarries, SWITCH_TYPES, PT_VERSION, WIFI, WIFI_ROAM, WIFI_AP };

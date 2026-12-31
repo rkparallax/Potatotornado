@@ -14,12 +14,15 @@
 <header class="topbar">
   <svg class="logo" viewBox="0 0 100 116" width="46" height="54" role="img" aria-label="Potato Tornado logo"><g transform="rotate(-8 50 58)" fill="var(--panel)" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round"><path d="M50 6 L50 112" fill="none" stroke-linecap="round"/><path d="M33 86 L33 92 A16 6.5 0 0 0 65 92 L65 86Z"/><ellipse cx="49" cy="86" rx="16" ry="6.5"/><path d="M39 87.5 A10 3.5 0 0 0 58 86.5" fill="none" stroke-width="1.6"/><path d="M31 70 L31 76 A22 6.5 0 0 0 75 76 L75 70Z"/><ellipse cx="53" cy="70" rx="22" ry="6.5"/><path d="M37 71.5 A16 3.5 0 0 0 68 70.5" fill="none" stroke-width="1.6"/><path d="M19 54 L19 60 A28 6.5 0 0 0 75 60 L75 54Z"/><ellipse cx="47" cy="54" rx="28" ry="6.5"/><path d="M25 55.5 A22 3.5 0 0 0 68 54.5" fill="none" stroke-width="1.6"/><path d="M20 38 L20 44 A34 6.5 0 0 0 88 44 L88 38Z"/><ellipse cx="54" cy="38" rx="34" ry="6.5"/><path d="M26 39.5 A28 3.5 0 0 0 81 38.5" fill="none" stroke-width="1.6"/><path d="M5 22 L5 28 A40 6.5 0 0 0 85 28 L85 22Z"/><ellipse cx="45" cy="22" rx="40" ry="6.5"/><path d="M11 23.5 A34 3.5 0 0 0 78 22.5" fill="none" stroke-width="1.6"/></g></svg>
   <div class="title">
-    <h1>Potato Tornado Home Network Planner <span class="chip">v0.1.1</span></h1>
+    <h1>Potato Tornado Home Network Planner <span class="chip">v{{VERSION}}</span></h1>
     <p class="tagline">Free, open-source OpenWrt planner and config generator for homelabs and small businesses. Privacy-focused: works offline, with no accounts and no tracking.</p>
   </div>
   <div class="tools">
     <span id="statusPill" class="status ok" role="status">Ready</span>
+    <div class="seg" role="group" aria-label="Undo and redo"><button type="button" id="btnUndo" data-act="undo" disabled aria-label="Nothing to undo">↶ Undo</button><button type="button" id="btnRedo" data-act="redo" disabled aria-label="Nothing to redo">Redo ↷</button></div>
+    <span data-info-slot="undo"></span>
     <a class="btn" id="btnGuide" href="#guide">Guide</a>
+    <a class="btn" href="{{REPO}}" target="_blank" rel="noopener noreferrer" title="Project page: report a problem or a tested device">GitHub</a>
     <button id="btnExport" type="button">Export plan</button>
     <label class="btn" for="fileImport">Import plan</label><input id="fileImport" type="file" accept=".json,application/json" hidden>
     <button id="btnReset" type="button">Reset</button>
@@ -39,6 +42,7 @@
   <section class="card" id="secVlans"></section>
   <section class="card" id="secPorts"></section>
   <section class="card" id="secLeases"></section>
+  <section class="card" id="secOthers"></section>
   <section class="card" id="secProton"></section>
   <section class="card" id="secRules"></section>
   <section class="card" id="secOut">
@@ -54,10 +58,13 @@
 <!--GUIDE-->
 </div>
 
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<dialog id="reportDlg" aria-labelledby="reportTitle"><div class="rhead"><h2 id="reportTitle">Report a tested device</h2></div><div class="rbody"></div></dialog>
+
 <footer class="titleblock">
   <div><b>PROJECT</b>Potato Tornado Home Network Planner</div>
-  <div><b>REPO</b><span class="mono">Potatotornado</span></div>
-  <div><b>VERSION · LICENSE</b>0.1.1 · GPL-3.0-or-later</div>
+  <div><b>REPO</b><a class="mono" href="{{REPO}}" target="_blank" rel="noopener noreferrer">Potatotornado</a></div>
+  <div><b>VERSION · LICENSE</b>{{VERSION}} · GPL-3.0-or-later</div>
   <div><b>DRAWN BY</b>created by ParallaxPotato</div>
 </footer>
 
@@ -67,8 +74,17 @@
 <script id="info">
 //INFO
 </script>
+<script id="info2">
+//ICONS
+</script>
 <script id="ui">
 //UI
+</script>
+<script id="history">
+//HISTORY
+</script>
+<script id="report">
+//REPORT
 </script>
 <script id="map">
 //MAP

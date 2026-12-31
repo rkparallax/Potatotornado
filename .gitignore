@@ -1,0 +1,4 @@
+test/out/
+*.sh
+runbook.txt
+*-plan.json

@@ -12,7 +12,9 @@ A free, open-source planner and config generator for OpenWrt networks, for homel
 - A VLAN table for each managed switch that's set up in its own web page
 - A runbook with the steps in order, written for your plan
 - An address plan and a CSV of every address
-- A network map you can drag, add to, and export as PNG, SVG or DXF for CAD
+- A network map you can draw on: connect devices by dragging, bend cables, sketch planned lines and note boxes, pan and zoom, and export as PNG, SVG or DXF for CAD
+- Wi-Fi devices (via a specific AP, or roaming), plus optional visual-only devices like PCs, phones and TVs
+- Undo and redo for every change, map included
 
 ## Screenshots
 
@@ -40,7 +42,7 @@ The exported plan file and the scripts contain your Wi-Fi passwords and any VPN 
 | GL.iNet Flint 2 (GL-MT6000) | Router | Tested on hardware |
 | Zyxel NWA50AX Pro | Access point (wired and mesh) | Tested on hardware |
 
-Other OpenWrt 25.12 devices work through **Read from device** or **Custom**, and show as *Not yet tested*. Ran it on another model? Open an issue with the model, the OpenWrt version and the output of `ubus call system board; cat /etc/board.json`. Never attach a script or plan file.
+Other OpenWrt 25.12 devices work through **Read from device** or **Custom**, and show as *Not yet tested*. Ran it on another model? In the planner, press **Report a tested device**: it writes a report with hardware facts only (no Wi-Fi names, passwords, keys or addresses) and opens a [tested-device issue](../../issues/new?template=tested-device.yml) for you. Problems go in a [bug report](../../issues/new?template=bug-report.yml). Never attach a script or plan file.
 
 ## Build from source
 
@@ -49,13 +51,17 @@ The page is built from `src/`. With Node.js 18 or newer, no dependencies:
 ```
 node tools/build.js          # writes dist/potato-tornado.html
 node test/gen.js dist/potato-tornado.html switches   # generator test: defaults, full, mesh or switches
+python3 test/browser.py      # browser tests (needs: pip install playwright; playwright install chromium)
 ```
 
 | File | What it is |
 |---|---|
 | `src/gen.js` | The generator: presets, checks and script writers. No page access, so it runs in Node too. |
 | `src/ui.js` | The planner page |
-| `src/map.js` | The network map and its exports |
+| `src/map.js` | The network map: layout, drawing, connecting, pan/zoom, exports |
+| `src/history.js` | Undo and redo |
+| `src/report.js` | The tested-device report |
+| `src/icons.js` | Map icons |
 | `src/info.js` | The text for every info bubble |
 | `src/guide.html` | The built-in Guide |
 | `src/style.css`, `src/shell.html` | Look and page frame |
