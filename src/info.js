@@ -2,7 +2,10 @@
 /* Info bubbles: one entry per item. g = the Guide section it links to. */
 const INFO = {
   // header + sections
-  header: { t: "Saving and themes", g: "saving", b: "Export plan saves everything to a file you keep. Import plan loads it back. Nothing is stored in the browser except your Light/Dark choice." },
+  header: { t: "Saving and themes", g: "saving", b: "Export plan saves everything to a file you keep. Import plan loads it back. Nothing is stored in the browser except your Light/Dark and layout choices." },
+  layout: { t: "Page layout", g: "saving", b: "Widescreen puts the forms on the left and keeps the map in view on the right. Made for 27 and 32 inch monitors; it needs a window at least 1,600 pixels wide." },
+  revert: { t: "Revert timer", g: "safe", b: "After a script runs, the device waits this long for your potato-safe confirm, then goes back to the old settings by itself. A longer time helps when you change several devices together." },
+  addVlan: { t: "Add VLAN", g: "vlans", b: "Adds the next standard network with its usual settings: IoT, Guest, Servers, Cameras, then Network gear. After those you get a blank one. Your primary network can reach it; it can't reach yours." },
   start: { t: "How this tool works", g: "start", b: "Fill in the plan from top to bottom. The checks at the bottom catch mistakes, then you download one script per device plus a runbook with the steps in order." },
   hardware: { t: "Hardware", g: "hardware", b: "Tell the planner what each device is. Pick a tested model, read the ports straight from the device, or type them in yourself." },
   map: { t: "Network map", g: "map", b: "A drawing of the plan: what plugs into what, on which port, carrying which networks. Click anything to edit it, drag boxes to arrange them, and connect boxes by dragging the round handle." },
@@ -67,7 +70,7 @@ const INFO = {
 
   // vlans
   vlanId: { t: "VLAN ID", g: "vlans", b: "A number from 2 to 254. It's also the third number of the subnet, so VLAN 30 is prefix.30.x." },
-  vlanName: { t: "Name (zone)", g: "vlans", b: "Short lowercase name used for the interface and firewall zone. One VLAN must be called lan: it becomes your primary network." },
+  vlanName: { t: "Name (zone)", g: "vlans", b: "Short lowercase name used for the interface and firewall zone. Grey text is a suggestion, used if you leave the field empty. One VLAN must be called lan: it becomes your primary network." },
   vlanLabel: { t: "Description", g: "vlans", b: "A note for you. It appears in the script as a comment." },
   internet: { t: "Internet", g: "vlans", b: "Direct: out through your ISP. Through VPN: out through the router's WireGuard tunnel, with no internet if it drops. None: local only, for cameras and the like." },
   dns: { t: "DNS handed out", g: "dns", b: "Pi-holes hands out your Pi-hole addresses (or the router, while in bench mode). Router default leaves DNS to the router." },

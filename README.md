@@ -10,6 +10,9 @@ A free, open-source planner and config generator for OpenWrt networks, for homel
 
 - A setup script for the router, and one for each access point or OpenWrt switch (plain `uci` commands, with a `--dry-run` mode)
 - Safe apply: after a script runs, you confirm the new settings with one command. If you don't, or you're locked out, the device puts the old settings back by itself
+- A revert timer you choose in the planner, and backup steps for every device in the runbook
+- A short starting plan: one network and one access point, then add the standard networks (IoT, guest, servers, cameras, network gear) one click at a time
+- A widescreen layout that keeps the map in view while you fill in the forms
 - Port forwards, with warnings for the risky ones
 - A "What changed" view: compare with an earlier plan and see which devices to run again
 - A VLAN table for each managed switch that's set up in its own web page
@@ -29,15 +32,15 @@ A free, open-source planner and config generator for OpenWrt networks, for homel
 | Every item has an info button with a short explanation and a link to the guide. | The built-in Guide covers setup, cutover day and troubleshooting. |
 | ![VLAN table for a managed switch](docs/images/outputs.png) | ![What changed since the last plan, and which devices to run again](docs/images/what-changed.png) |
 | Scripts, a runbook and switch VLAN tables, written for your plan. | What changed compares with an earlier plan and lists which devices to run again. |
-| ![Port forwards](docs/images/port-forwards.png) | |
-| Port forwards follow the device, and risky ones get a warning. | |
+| ![Port forwards](docs/images/port-forwards.png) | ![Widescreen: forms on the left, map on the right](docs/images/widescreen.png) |
+| Port forwards follow the device, and risky ones get a warning. | Widescreen keeps the map in view while you fill in the forms. |
 
 ## Use it
 
 1. Download `dist/potato-tornado.html` and open it in a browser. Nothing to install.
 2. Follow **Start here** on the page. Every item has an **i** button that explains it and links to the built-in **Guide**.
 3. When the checks show no errors, download the scripts and the runbook and follow the runbook.
-4. After a device reboots, check it and keep the new settings: `ssh root@ADDRESS potato-safe confirm`. Without that, the old settings come back (10 minutes on the router, 20 on APs).
+4. After a device reboots, check it and keep the new settings: `ssh root@ADDRESS potato-safe confirm`. Without that, the old settings come back (10 minutes on the router and 20 on APs, unless you pick another time).
 
 The exported plan file and the scripts contain your Wi-Fi passwords and any VPN key. Keep them in a password manager or an encrypted folder, and don't paste them into issues or chats.
 
@@ -49,14 +52,6 @@ The exported plan file and the scripts contain your Wi-Fi passwords and any VPN 
 | Zyxel NWA50AX Pro | Access point (wired and mesh) | Tested on hardware |
 
 Other OpenWrt 25.12 devices work through **Read from device** or **Custom**, and show as *Not yet tested*. Ran it on another model? In the planner, press **Report a tested device**: it writes a report with hardware facts only (no Wi-Fi names, passwords, keys or addresses) and opens a [tested-device issue](../../issues/new?template=tested-device.yml) for you. Problems go in a [bug report](../../issues/new?template=bug-report.yml). Never attach a script or plan file.
-
-## Coming next
-
-Planned for upcoming versions. Nothing here is in the current release yet, and details may change.
-
-- **Widescreen mode:** a layout that uses the full width of large monitors.
-- **Revert timer options:** choose in the planner how long a device waits for your confirm before it puts the old settings back. For now, add `--timer=MINUTES` or `--no-timer` when you run a script.
-- **Less clutter:** a simpler, tidier page.
 
 ## Build from source
 

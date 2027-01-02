@@ -63,7 +63,7 @@
 
 <section class="card" id="guide-privacy" tabindex="-1">
   <h2>Privacy and your secrets</h2>
-  <p>The planner is one HTML file. It works with no internet connection, has no accounts and no tracking, and never sends your plan anywhere. The only thing it stores in your browser is whether you chose Light or Dark.</p>
+  <p>The planner is one HTML file. It works with no internet connection, has no accounts and no tracking, and never sends your plan anywhere. The only things it stores in your browser are your Light/Dark, layout and scroll-wheel choices.</p>
   <p>Your plan does contain secrets: every Wi-Fi password, the mesh password and any VPN private key. Those end up in the exported plan file and in the scripts. So:</p>
   <ul>
     <li>Keep the plan file and the scripts in a password manager or an encrypted folder.</li>
@@ -223,12 +223,13 @@
 
 <section class="card" id="guide-vlans" tabindex="-1">
   <h2>VLANs and Wi-Fi</h2>
-  <p>A VLAN is a separate network sharing the same cables and APs. Each gets its own addresses and firewall zone. The defaults are a good start:</p>
+  <p>A VLAN is a separate network sharing the same cables and APs. Each gets its own addresses and firewall zone. A new plan has just one, your primary network. <b>+ Add VLAN</b> adds the next standard one, with its usual settings filled in:</p>
   <ul>
-    <li><b>mgmt</b> for the network gear, <b>servers</b> for wired servers,</li>
-    <li><b>lan</b>, your primary network. One VLAN must be called <code>lan</code>,</li>
-    <li><b>iot</b> for smart TVs and gadgets, <b>guest</b> for visitors, <b>cams</b> for cameras with no internet.</li>
+    <li><b>lan</b>, your primary network, is there from the start. One VLAN must be called <code>lan</code>.</li>
+    <li><b>iot</b> for smart TVs and gadgets, then <b>guest</b> for visitors, <b>servers</b> for wired servers, <b>cams</b> for cameras with no internet, and <b>mgmt</b> for the network gear. After those you get a blank one.</li>
+    <li>Names and descriptions in grey are suggestions. Leave them to use them as they are, or type your own.</li>
   </ul>
+  <p>To move your APs and switches onto <b>mgmt</b>, set <b>AP management VLAN</b> under General to it, and set their router ports to trunk with that VLAN untagged. On a small network they can stay on your primary one.</p>
   <p><b>Can reach</b> controls which networks may start connections to which. Replies always get back; the other side can't start a connection unless it's ticked too. So your own network can reach the printer on IoT, but IoT can't reach your laptop.</p>
   <p>Give a VLAN an SSID to broadcast it. WPA2/WPA3 transition suits phones and laptops; use WPA2 only for IoT devices that can't join WPA3. Client isolation stops devices on that Wi-Fi seeing each other, which also breaks casting, so it's off by default.</p>
 </section>
@@ -267,12 +268,14 @@
     <li><b>Unused</b>: off.</li>
   </ul>
   <p>Before you run the router script, check that the port your PC will plug into afterwards is an access port on a VLAN that can open router admin. Otherwise you'd lock yourself out. The checks catch this too.</p>
+  <p>Only ports with something plugged in, or that you've changed, are listed. Press the bar under the list to see the rest: they're on your primary network, or unused, and work as it says. Switches do the same.</p>
   <p>The <b>Plugged in</b> column shows what the plan says is cabled to each port.</p>
 </section>
 
 <section class="card" id="guide-leases" tabindex="-1">
   <h2>DHCP reservations</h2>
   <p>A reservation gives a device the same address every time, matched by its MAC (hardware) address. The device doesn't need to be connected yet. Rows without a MAC are skipped until you add one.</p>
+  <p>A new plan shows two suggestions in grey. They're not part of the plan until you type a MAC or press <b>Add</b>. Reservations that aren't set up yet wait behind the bar under the list.</p>
   <ul>
     <li>Find MACs in your current router's device list, with <code>ip link</code> on Linux, or <code>getmac /v</code> on Windows. Use the MAC of the port that will connect: a server's wired port, not its Wi-Fi.</li>
     <li>If a device has an address typed into it, switch it to automatic (DHCP), or type in the address shown here.</li>
@@ -299,8 +302,9 @@
 
 <section class="card" id="guide-vpn" tabindex="-1">
   <h2>VPN at the router</h2>
-  <p>Any WireGuard VPN provider works. Paste the whole configuration file and set chosen VLANs' Internet to <b>Through VPN</b>. Those VLANs then have a kill switch: if the tunnel drops, they get no internet rather than leaking out directly. Local traffic between your VLANs never goes through the tunnel.</p>
+  <p>Any WireGuard VPN provider works. Tick <b>Use a VPN on the router</b>, paste the whole configuration file and set chosen VLANs' Internet to <b>Through VPN</b>. Those VLANs then have a kill switch: if the tunnel drops, they get no internet rather than leaking out directly. Local traffic between your VLANs never goes through the tunnel.</p>
   <p>For Proton VPN: account.protonvpn.com &gt; Downloads &gt; WireGuard configuration, Platform <b>Router</b>, NetShield off (the Pi-holes filter instead). It uses one of your device slots.</p>
+  <p>If you untick it, the config stays in the page in case you change your mind, but it's left out of the scripts and the exported plan. A network that's still set to go through the VPN shows an error, so it never goes out directly by accident.</p>
   <p><b>Devices that skip the VPN</b> lists single addresses that go out directly, for apps that refuse to work over a VPN.</p>
 </section>
 
@@ -346,7 +350,7 @@
   <h2>Safe apply: confirm or go back</h2>
   <p>A wrong port or VLAN can lock you out of a device. So every script keeps the old settings, and the device goes back to them by itself unless you say the new ones work.</p>
   <ol>
-    <li>Run the script. The device reboots with the new settings and a timer starts: 10 minutes on the router, 20 on APs and switches.</li>
+    <li>Run the script. The device reboots with the new settings and a timer starts. By default that's 10 minutes on the router and 20 on APs and switches.</li>
     <li>Reconnect and check that things work: internet, Wi-Fi, the devices you care about.</li>
     <li>Keep the new settings: <code>ssh root@ADDRESS potato-safe confirm</code>. The script prints the exact line before it reboots, and it's in the runbook.</li>
   </ol>
@@ -354,11 +358,13 @@
   <ul>
     <li><b>First time on an AP or switch:</b> no timer, because you still have to carry it to its place. Every later run has one.</li>
     <li><b>The time counts from power-on</b>, and starts again if you unplug the device before you confirm.</li>
-    <li><b>Longer, shorter or none:</b> add <code>--timer=30</code> or <code>--no-timer</code> when you run the script.</li>
+    <li><b>Longer, shorter or none:</b> pick it under <b>Revert timer</b> in Checks and outputs: 5, 8, 30 or 60 minutes, or no timer. For a single run, add <code>--timer=30</code> or <code>--no-timer</code> to the script instead.</li>
+    <li><b>No timer</b> means a device that locks you out stays that way. Use it only when you can get at the device by hand.</li>
     <li><b>Ran a second script before confirming?</b> It still goes back to the last settings you confirmed.</li>
     <li><b>Trouble a day later:</b> <code>potato-safe restore</code> goes back to the settings from before the last script run. <code>potato-safe status</code> shows where things stand.</li>
   </ul>
-  <p>It covers the settings the scripts manage: system name and time, network, Wi-Fi, DHCP, firewall and VPN routing. Passwords you set with <code>passwd</code>, installed packages and everything else stay as they are. The copy holds your old Wi-Fi passwords, so only root can read it. A firmware upgrade removes it; the next script run puts it back.</p>
+  <p>It covers the settings the scripts manage: system name and time, network, Wi-Fi, DHCP, firewall and VPN routing. Passwords you set with <code>passwd</code>, installed packages and everything else stay as they are. The copy holds your old Wi-Fi passwords, so only root can read it. A firmware upgrade or factory reset removes it; the next script run puts it back.</p>
+  <p>Because the device keeps only one version, save a backup on your computer too, after each change that works. The runbook has the two commands for every device.</p>
 </section>
 
 <section class="card" id="guide-changed" tabindex="-1">
@@ -398,8 +404,10 @@
     <li><b>Import plan</b> loads it back. Plans from the earlier "Your Home Network Planner F-A" load too.</li>
     <li>The page doesn't save your plan on its own, and saving the page with Ctrl+S doesn't save it either. If you close the tab, the browser asks first.</li>
     <li><b>Reset</b> starts over from the defaults, with new random Wi-Fi passwords.</li>
-    <li>Your Light/Dark choice and the scroll-wheel zoom setting are the only things remembered in your browser.</li>
+    <li>Your Light/Dark choice, the layout and the scroll-wheel zoom setting are the only things remembered in your browser.</li>
   </ul>
+  <h3>Widescreen</h3>
+  <p><b>Widescreen</b> at the top puts the forms on the left and keeps the map in view on the right, with the edit block below it. It's made for 27 and 32 inch monitors and needs a window at least 1,600 pixels wide. In a narrower window the page keeps the standard layout until there's room.</p>
 </section>
 
 <section class="card" id="guide-undo" tabindex="-1">

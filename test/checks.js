@@ -6,7 +6,7 @@ let failed = 0;
 const ok = (name, cond, extra) => { if (!cond) failed++; console.log((cond ? "PASS " : "FAIL ") + name + (!cond && extra !== undefined ? "  [" + JSON.stringify(extra) + "]" : "")); };
 const clone = o => JSON.parse(JSON.stringify(o));
 
-const base = G.defaultSpec();
+const base = require("./fullplan.js")(G);
 base.leases.forEach((l, i) => l.mac = "aa:bb:cc:00:11:" + (20 + i));
 base.aps[1].enabled = true;
 const plan = f => { const s = clone(base); f && f(s); return s; };
@@ -40,7 +40,7 @@ ok("warns when it goes to an AP", warns(withFwd({ to: "", ip: "10.10.5.2" })).so
   const zones = [...t.matchAll(/reflection_zone='(\w+)'/g)].map(m => m[1]);
   ok("public address works from networks that may reach the device, and no others", zones.join() === "servers,lan", zones);
 }
-const vpn = f => plan(s => { s.vlans[3].internet = "proton"; s.proton.conf = "[Interface]\nPrivateKey = a\nAddress = 10.2.0.2/32\n[Peer]\nPublicKey = b\nEndpoint = 203.0.113.45:51820"; s.leases.push({ name: "plug", mac: "aa:bb:cc:00:22:02", vlan: 30, host: 40, link: { to: "", port: "" } }); s.forwards = [fwd({ to: "plug", toPort: "80" })]; f && f(s); });
+const vpn = f => plan(s => { s.vlans[3].internet = "proton"; s.proton.on = true; s.proton.conf = "[Interface]\nPrivateKey = a\nAddress = 10.2.0.2/32\n[Peer]\nPublicKey = b\nEndpoint = 203.0.113.45:51820"; s.leases.push({ name: "plug", mac: "aa:bb:cc:00:22:02", vlan: 30, host: 40, link: { to: "", port: "" } }); s.forwards = [fwd({ to: "plug", toPort: "80" })]; f && f(s); });
 {
   const t = script(vpn());
   ok("device on a VPN network: answers go out directly, before the VPN policy", /pbr\.gen_pf_1\.src_port='80'/.test(t) && t.indexOf("pbr.gen_pf_1=policy") < t.indexOf("pbr.gen_vpn_iot=policy"));
@@ -92,7 +92,7 @@ for (const [what, f, want] of [
   ["a router port", s => { s.ports[4].vlan = 30; }, "router"]
 ]) ok(`run again after ${what}: ${want || "nothing"}`, devs(none, f) === want, devs(none, f));
 {
-  const secret = "new-secret-123", r = cmp(none, s => { s.vlans[3].psk = secret; s.meshKey = secret; s.proton.conf = secret; s.leases[0].mac = "aa:bb:cc:dd:ee:ff"; });
+  const secret = "new-secret-123", r = cmp(none, s => { s.vlans[3].psk = secret; s.meshKey = secret; s.proton.on = true; s.proton.conf = secret; s.leases[0].mac = "aa:bb:cc:dd:ee:ff"; });
   const text = JSON.stringify(r);
   ok("passwords, keys and MACs are never shown", !text.includes(secret) && !text.includes(base.vlans[3].psk) && !text.includes(base.meshKey) && !text.includes("dd:ee:ff") && /Wi-Fi password changed/.test(text));
   const ren = cmp(none, s => { s.aps[0].name = "hall"; });
@@ -104,5 +104,39 @@ for (const [what, f, want] of [
 }
 for (const [what, f, want] of [["address prefix", s => { s.prefix = "10.44"; s.piholes = "10.44.10.53"; }, true], ["management tagging", s => { s.aps[0].mgmtTagged = true; s.ports[0].vlan = 20; }, true], ["Wi-Fi password", s => { s.vlans[3].psk = "new-secret-123"; }, false], ["AP channel", s => { s.aps[0].ch5 = 157; }, false], ["port forward", s => { s.forwards = [fwd({})]; }, false]])
   ok(`${what}: ${want ? "devices have to change together" : "one at a time is fine"}`, cmp(none, f).together === want);
+// ---- new plans and standard VLANs ----
+{
+  const s = G.defaultSpec(), a = G.analyze(s);
+  ok("a new plan: one network, one AP, no errors or warnings", s.vlans.length === 1 && s.aps.length === 1 && !s.leases.length && !a.errors.length && !a.warnings.length, [a.errors, a.warnings]);
+  const added = []; for (let i = 0; i < 7; i++){ added.push(G.addVlan(s).vlan.name); const e = G.analyze(s).errors; if (e.length) ok("no errors after adding " + added[i], false, e); }
+  ok("VLANs are added in order, then blank ones", added.join() === "iot,guest,servers,cams,mgmt,vlan60,vlan70", added);
+  ok("the primary network can reach each new one, not the other way round", s.vlans[0].reach.length === 7 && s.vlans.slice(1).every(v => !v.reach.length));
+  const r = G.defaultSpec(); G.addVlan(r); r.vlans[1].name = "things"; r.vlans[1].sug.nameOn = false;
+  ok("a renamed standard VLAN isn't offered again", G.nextVlanPreset(r).name === "guest");
+  r.vlans.splice(1, 1); ok("a removed one is", G.nextVlanPreset(r).name === "iot");
+}
+
+// ---- revert timer ----
+for (const [v, router, ap] of [["default", 10, 20], ["5", 5, 5], ["8", 8, 8], ["30", 30, 30], ["60", 60, 60]]){
+  const s = plan(x => { x.revert = v; });
+  ok(`timer ${v}: router ${router}, AP ${ap}, first AP run none`, new RegExp(`\\|\\| TIMER=${router}$`, "m").test(script(s)) && script(s, "ap-1-setup.sh").includes(`[ -f "$STATE" ] && TIMER=${ap} || TIMER=0`) && G.generateAll(s).runbook.includes(`within ${router} minutes`));
+}
+{
+  const s = plan(x => { x.revert = "none"; }), rb = G.generateAll(s).runbook;
+  ok("no timer: scripts, warning and runbook agree", /\|\| TIMER=0$/m.test(script(s)) && /\|\| TIMER=0$/m.test(script(s, "ap-1-setup.sh")) && warns(s).some(w => /revert timer is off/i.test(w)) && !/potato-safe confirm/.test(rb) && /potato-safe restore/.test(rb));
+  ok("changing only the timer needs no re-run", devs(none, x => { x.revert = "30"; }) === "" && cmp(none, x => { x.revert = "30"; }).changes[0].text === "Revert timer: default → 30 minutes");
+  const r2 = G.generateAll(plan()).runbook;
+  ok("runbook: a backup step for the router and each AP", ["10.10.20.1", "10.10.5.2", "10.10.5.3"].every(x => r2.includes(`ssh root@${x} "sysupgrade -b /tmp/`)));
+}
+
+// ---- VPN switch ----
+{
+  const key = "sEcReTkEy0123456789", conf = `[Interface]\nPrivateKey = ${key}\nAddress = 10.2.0.2/32\n[Peer]\nPublicKey = b\nEndpoint = 203.0.113.45:51820`;
+  const off = plan(s => { s.proton = { on: false, conf, bypass: "" }; });
+  ok("VPN off: the key is in no script or runbook", !JSON.stringify(G.generateAll(off)).includes(key) || !G.generateAll(off).files.some(f => f.text.includes(key)));
+  ok("VPN off but a network needs it: an error, never a silent direct route", errs(plan(s => { s.proton = { on: false, conf, bypass: "" }; s.vlans[3].internet = "proton"; })).some(e => /VPN for the router is off/.test(e)));
+  ok("a plan from before the switch keeps its VPN", !errs(plan(s => { s.proton = { conf, bypass: "" }; s.vlans[3].internet = "proton"; })).length);
+  ok("turning it off shows up without the key", JSON.stringify(G.comparePlans(plan(s => { s.proton = { on: true, conf, bypass: "" }; }), off)).includes("turned on: on → off") && !JSON.stringify(G.comparePlans(plan(s => { s.proton = { on: true, conf, bypass: "" }; }), off)).includes(key));
+}
 console.log(failed ? `\n${failed} failed` : "\nall passed");
 process.exit(failed ? 1 : 0);

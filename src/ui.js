@@ -3,6 +3,8 @@ let spec = normalize(defaultSpec());
 let activeTab = "summary";
 let lastOut = null;
 let baseline = null;   // { name, spec }: the plan "What changed" compares with. Memory only: it holds passwords.
+const expanded = new Set();   // lists the user opened with their bar: "ports", "leases", "sw:<name>"
+const touched = new Set();    // rows changed or added since the page opened: they stay visible even if nothing is plugged in
 const reads = {};   // pasted device output and parse results, per target ("router", "ap:0", "sw:1"); never saved
 
 const $ = id => document.getElementById(id);
@@ -33,9 +35,12 @@ function normalize(s){
     if (!("read" in sw)) sw.read = null;
   }
   s.forwards = (Array.isArray(s.forwards) ? s.forwards : []).map(f => Object.assign({ on: false, name: "", proto: "tcp", port: "", to: "", ip: "", toPort: "", from: "" }, f));
+  const vpnOn = vpnOf(s).on || (!("on" in (s.proton || {})) && (s.vlans || []).some(v => v.internet === "proton"));
+  s.proton = Object.assign({ conf: "", bypass: "" }, s.proton || {}, { on: vpnOn });
+  if (!REVERT_CHOICES.some(([v]) => v === String(s.revert))) s.revert = "default";
   if (!s.meshKey) s.meshKey = d.meshKey;
   if (!s.meshId) s.meshId = d.meshId;
-  s.version = 3;
+  s.version = 4;
   return s;
 }
 
@@ -120,6 +125,29 @@ function whoIsOn(to, port){
   return out;
 }
 
+/* ---------- short lists ----------
+   Long lists show what's in use; the rest waits behind a bar. Hidden rows are part of the plan like any other. */
+function moreBar(key, text){
+  const on = expanded.has(key);
+  return text || on ? `<button type="button" class="more" data-act="expand" data-key="${esc(key)}" aria-expanded="${on}"><span aria-hidden="true">${on ? "▴" : "▾"}</span> ${on ? "Show fewer" : text}</button>` : "";
+}
+const isQuietPort = (p, dev, uplink) => p.name !== uplink && !whoIsOn(dev, p.name).length && !touched.has(`port:${dev}:${p.name}`) && (p.mode === "unused" || (p.mode === "access" && p.vlan === lanVlanId()));
+function quietText(list){
+  const off = list.filter(p => p.mode === "unused").length, on = list.length - off;
+  if (!list.length) return "";
+  const where = on ? `on your primary network (VLAN ${lanVlanId()})` : "";
+  return `${list.length} more port${list.length > 1 ? "s" : ""}: ${!off ? (list.length > 1 ? "all " : "") + where : !on ? "unused" : `${on} ${where}, ${off} unused`}`;
+}
+/* reservations worth suggesting in a new plan. Not part of the plan until something is filled in. */
+function leaseSuggestions(){
+  const srv = (spec.vlans.find(v => v.name === "servers") || {}).id || lanVlanId(), names = allNames();
+  const ph = splitList(spec.piholes)[0] || "", phV = spec.vlans.find(v => ph.startsWith(`${spec.prefix}.${v.id}.`));
+  return [["pihole", phV ? phV.id : srv, phV ? +ph.split(".")[3] : 53], ["nas", srv, 20], ["server", srv, 10], ["printer", lanVlanId(), 30]]
+    .filter(([n]) => !names.has(n))
+    .map(([name, vlan, host]) => ({ name, vlan, host: name !== "pihole" && usedHosts(vlan).has(host) ? nextHost(vlan, host) : host }));
+}
+const isSetUpLease = l => !!(l.mac || (l.link && l.link.to) || touched.has("lease:" + l.name) || spec.forwards.some(f => f.to === l.name) || splitList(spec.piholes).includes(`${spec.prefix}.${l.vlan}.${l.host}`));
+
 /* ---------- sections ---------- */
 function renderStart(){
   $("secStart").innerHTML = `<h2>Start here ${ib("start")}</h2>
@@ -195,11 +223,11 @@ function renderHardware(){
         if (sw.model === "read") body += readBox("sw:" + i, `Read ${esc(sw.name)}'s ports`);
       }
       body += `<div class="tw" style="margin-top:10px"><table class="t"><thead><tr><th scope="col" style="width:22%">Port ${ib("swPorts")}</th><th scope="col" style="width:26%">Mode</th><th scope="col" style="width:26%">VLAN (untagged)</th><th scope="col" style="width:26%">Plugged in</th></tr></thead><tbody>
-        ${sw.ports.map((x, j) => `<tr><th scope="row">${sw.type === "managed-web" ? inp(`${p}.ports.${j}.name`, "text", 'data-rerender="1" class="mono" aria-label="Port name"') : `<span class="mono">${esc(x.name)}</span>`}${x.name === sw.uplinkPort ? ' <span class="badge ok">uplink</span>' : ""}</th>
+        ${sw.ports.map((x, j) => !expanded.has("sw:" + sw.name) && isQuietPort(x, sw.name, sw.uplinkPort) ? "" : `<tr><th scope="row">${sw.type === "managed-web" ? inp(`${p}.ports.${j}.name`, "text", 'data-rerender="1" class="mono" aria-label="Port name"') : `<span class="mono">${esc(x.name)}</span>`}${x.name === sw.uplinkPort ? ' <span class="badge ok">uplink</span>' : ""}</th>
           <td>${sel(`${p}.ports.${j}.mode`, [["access", "Access"], ["trunk", "Trunk"], ["unused", "Unused"]], "text", 'data-rerender="1" aria-label="Mode"')}</td>
           <td>${sel(`${p}.ports.${j}.vlan`, vlanOpts(), "int", 'data-rerender="1" aria-label="VLAN"')}</td>
           <td class="ip">${esc(whoIsOn(sw.name, x.name).join(", ")) || "—"}</td></tr>`).join("")}
-        </tbody></table></div>`;
+        </tbody></table></div>${moreBar("sw:" + sw.name, quietText(sw.ports.filter(x => isQuietPort(x, sw.name, sw.uplinkPort))))}`;
     }
     return `<div class="item" style="border-left-style:${isManaged(sw) ? "solid" : "dashed"}"><div class="top"><b>${esc(sw.name)}</b><span class="muted">${esc(SWITCH_TYPES[sw.type] || "")}</span><span class="sp"></span><button type="button" class="small del" data-act="delSwitch" data-i="${i}">Remove</button></div>${body}</div>`;
   }).join("");
@@ -270,7 +298,13 @@ function renderGeneral(){
       </div></div>`;
 }
 
+/* a VLAN's name or description: empty with a grey suggestion until something is typed */
+function sugInp(v, p, key, attrs = ""){
+  const s = v.sug || {}, on = !!s[key + "On"];
+  return `<input type="text" data-k="${p}.${key}" data-t="text" value="${on ? "" : esc(v[key])}" placeholder="${esc(s[key] || (key === "label" ? "What it's for" : ""))}" ${attrs}>`;
+}
 function renderVlans(){
+  const next = nextVlanPreset(spec);
   const secOpts = [["sae-mixed", "WPA2/WPA3 transition"], ["psk2", "WPA2 only"], ["sae", "WPA3 only"]];
   const cards = spec.vlans.map((v, i) => {
     const p = `vlans.${i}`;
@@ -281,8 +315,8 @@ function renderVlans(){
         <span class="sp"></span><button type="button" class="small del" data-act="delVlan" data-i="${i}">Remove</button></div>
       <div class="grid">
         ${F("VLAN ID", inp(p + ".id", "int", 'min="2" max="254" data-rerender="1"'), "vlanId")}
-        ${F("Name (zone)", inp(p + ".name", "text", 'data-rerender="1"'), "vlanName")}
-        ${F("Description", inp(p + ".label"), "vlanLabel", "span2")}
+        ${F("Name (zone)", sugInp(v, p, "name", 'data-rerender="1"'), "vlanName")}
+        ${F("Description", sugInp(v, p, "label"), "vlanLabel", "span2")}
         ${F("Internet", sel(p + ".internet", [["wan", "Direct"], ["proton", "Through VPN"], ["none", "None"]]), "internet")}
         ${F("DNS handed out", sel(p + ".dns", [["pihole", "Pi-holes"], ["none", "Router default"]]), "dns")}
       </div>
@@ -313,35 +347,44 @@ function renderVlans(){
     </div>`;
   }).join("");
   $("secVlans").innerHTML = `<h2>VLANs and Wi-Fi ${ib("vlans")}</h2>
-    <p class="help">One VLAN must be named <span class="mono">lan</span>: it becomes your primary network. Leave the SSID blank for wired-only networks. Each colour matches the network map.</p>
-    ${cards}<button type="button" data-act="addVlan">+ Add VLAN</button>`;
+    <p class="help">One VLAN must be named <span class="mono">lan</span>: it becomes your primary network. Leave the SSID blank for wired-only networks. Grey names and descriptions are suggestions: leave them as they are to use them, or type your own. Each colour matches the network map.</p>
+    ${cards}<button type="button" data-act="addVlan">+ Add VLAN${next ? ` <span class="muted">next: ${esc(next.title)}</span>` : ""}</button> ${ib("addVlan")}`;
 }
 
 function renderPorts(){
-  const rI = deviceInfo(spec.router, "router");
+  const rI = deviceInfo(spec.router, "router"), all = expanded.has("ports");
+  const quiet = spec.ports.filter(p => isQuietPort(p, "router"));
   $("secPorts").innerHTML = `<h2>Router ports ${ib("ports")}</h2>
     <p class="help">The ports come from the router in Hardware (${esc(rI.name)}${rI.wan ? `, WAN on <span class="mono">${esc(rI.wan)}</span>` : ""}). Make sure the port you'll plug your PC into after the reboot is an access port on a VLAN that can open router admin.</p>
-    <div class="tw"><table class="t"><thead><tr><th scope="col" style="width:16%">Port ${ib("portName")}</th><th scope="col" style="width:24%">Mode ${ib("portMode")}</th><th scope="col" style="width:26%">VLAN (untagged) ${ib("portVlan")}</th><th scope="col" style="width:34%">Plugged in ${ib("pluggedIn")}</th></tr></thead><tbody>
-    ${spec.ports.map((p, i) => `<tr><th scope="row" class="mono">${esc(p.name)}</th>
+    ${!all && quiet.length === spec.ports.length ? `<p class="help">Nothing is plugged in yet.</p>` : `<div class="tw"><table class="t"><thead><tr><th scope="col" style="width:16%">Port ${ib("portName")}</th><th scope="col" style="width:24%">Mode ${ib("portMode")}</th><th scope="col" style="width:26%">VLAN (untagged) ${ib("portVlan")}</th><th scope="col" style="width:34%">Plugged in ${ib("pluggedIn")}</th></tr></thead><tbody>
+    ${spec.ports.map((p, i) => !all && quiet.includes(p) ? "" : `<tr><th scope="row" class="mono">${esc(p.name)}</th>
       <td>${sel(`ports.${i}.mode`, [["access", "Access"], ["trunk", "Trunk"], ["unused", "Unused"]], "text", 'data-rerender="1" aria-label="Mode"')}</td>
       <td>${sel(`ports.${i}.vlan`, vlanOpts(), "int", 'data-rerender="1" aria-label="VLAN"')}</td>
       <td class="ip">${esc(whoIsOn("router", p.name).join(", ")) || "—"}</td></tr>`).join("")}
-    </tbody></table></div>`;
+    </tbody></table></div>`}${moreBar("ports", quietText(quiet))}`;
 }
 
 function renderLeases(){
+  const all = expanded.has("leases");
+  const waiting = spec.leases.filter(l => !isSetUpLease(l)), sugAll = spec.leases.length < 2 || all ? leaseSuggestions() : [];
+  const sug = all ? sugAll : sugAll.slice(0, Math.max(0, 2 - spec.leases.length)), sugMore = sugAll.slice(sug.length);
+  const bar = [waiting.length ? `${waiting.length} more without a MAC: ${waiting.map(l => esc(l.name)).join(", ")}` : "", sugMore.length ? `${sugMore.length} more suggestion${sugMore.length > 1 ? "s" : ""}: ${sugMore.map(x => x.name).join(", ")}` : ""].filter(Boolean).join(" · ");
   $("secLeases").innerHTML = `<h2>DHCP reservations ${ib("leases")}</h2>
-    <p class="help">Matched by MAC, so the device doesn't need to be connected yet. Rows without a MAC are skipped until you fill one in. Devices with a "Plugged into" setting, wired or Wi-Fi, show on the map.</p>
+    <p class="help">Matched by MAC, so the device doesn't need to be connected yet. Rows without a MAC are skipped until you fill one in. Devices with a "Plugged into" setting, wired or Wi-Fi, show on the map.${sug.length ? " Grey rows are suggestions: type a MAC or press Add to use one." : ""}</p>
     <div class="tw"><table class="t" style="min-width:900px"><thead><tr><th scope="col" style="width:16%">Name ${ib("leaseName")}</th><th scope="col" style="width:19%">MAC ${ib("leaseMac")}</th><th scope="col" style="width:15%">VLAN ${ib("leaseVlan")}</th><th scope="col" style="width:9%">Host ${ib("leaseHost")}</th><th scope="col" style="width:12%">Address</th><th scope="col" style="width:24%">Plugged into ${ib("link")}</th><th scope="col" style="width:5%"><span class="muted">Remove</span></th></tr></thead><tbody>
-    ${spec.leases.map((l, i) => `<tr>
+    ${spec.leases.map((l, i) => !all && waiting.includes(l) ? "" : `<tr>
       <td>${inp(`leases.${i}.name`, "text", 'data-rerender="1" aria-label="Name"')}</td>
       <td>${inp(`leases.${i}.mac`, "text", 'placeholder="aa:bb:cc:dd:ee:ff" class="mono" aria-label="MAC address"')}</td>
       <td>${sel(`leases.${i}.vlan`, vlanOpts(), "int", 'data-rerender="1" aria-label="VLAN"')}</td>
       <td>${inp(`leases.${i}.host`, "int", 'min="2" max="254" data-rerender="1" aria-label="Host number"')}</td>
       <td class="ip">${esc(spec.prefix)}.${esc(l.vlan)}.${esc(l.host)}</td>
       <td>${linkFields(`leases.${i}.link`, "", true)}</td>
-      <td><button type="button" class="small del" data-act="delLease" data-i="${i}" aria-label="Remove ${esc(l.name)}">×</button></td></tr>`).join("")}
-    </tbody></table></div><button type="button" class="small" data-act="addLease" style="margin-top:10px">+ Reservation</button>`;
+      <td><button type="button" class="small del" data-act="delLease" data-i="${i}" aria-label="Remove ${esc(l.name)}">×</button></td></tr>`).join("")}${sug.map(x => `<tr class="ghost">
+      <td><input type="text" data-sug="${x.name}" data-f="name" placeholder="${x.name}" aria-label="Name, suggested: ${x.name}"></td>
+      <td><input type="text" data-sug="${x.name}" data-f="mac" class="mono" placeholder="aa:bb:cc:dd:ee:ff" aria-label="MAC address for ${x.name}"></td>
+      <td>${esc(x.vlan)} · ${esc((vlanById(x.vlan) || {}).name)}</td><td>${esc(x.host)}</td><td class="ip">${esc(spec.prefix)}.${esc(x.vlan)}.${esc(x.host)}</td><td>Suggestion, not in your plan</td>
+      <td><button type="button" class="small" data-act="useSug" data-name="${x.name}" aria-label="Add ${x.name}">Add</button></td></tr>`).join("")}
+    </tbody></table></div>${moreBar("leases", bar)}<button type="button" class="small" data-act="addLease" style="margin-top:10px">+ Reservation</button>`;
 }
 
 function renderOthers(){
@@ -370,15 +413,16 @@ function renderProton(){
   const pr = parseProton(spec.proton.conf);
   $("secProton").innerHTML = `<h2>VPN for the router ${ib("vpn")}</h2>
     <p class="help">Any WireGuard provider works. VLANs set to "Through VPN" use it, with a kill switch: if the tunnel drops, they get no internet instead of leaking.</p>
-    ${F("WireGuard config", `<textarea data-k="proton.conf" data-t="text" placeholder="[Interface]&#10;PrivateKey = ...&#10;Address = 10.2.0.2/32&#10;[Peer]&#10;PublicKey = ...&#10;Endpoint = 1.2.3.4:51820">${esc(spec.proton.conf)}</textarea>`, "protonConf")}
+    <div class="checks" style="margin-top:0">${chk("proton.on", "<b>Use a VPN on the router</b>", "", 'data-rerender="1"')}</div>
+    ${!spec.proton.on ? (spec.proton.conf ? `<p class="help" style="margin:0">Your config is kept while this page is open, in case you turn it back on. It's left out of the scripts and the exported plan.</p>` : "") : `${F("WireGuard config", `<textarea data-k="proton.conf" data-t="text" placeholder="[Interface]&#10;PrivateKey = ...&#10;Address = 10.2.0.2/32&#10;[Peer]&#10;PublicKey = ...&#10;Endpoint = 1.2.3.4:51820">${esc(spec.proton.conf)}</textarea>`, "protonConf")}
     <p class="help" id="protonParsed" style="margin:6px 0 12px">${pr.ok ? `Read: address ${esc(pr.address)} · endpoint ${esc(pr.endpointHost)}:${esc(pr.endpointPort)}` : (spec.proton.conf ? "Couldn't find PrivateKey, Address, PublicKey and Endpoint yet." : "No config pasted yet.")}</p>
-    ${F("Devices that skip the VPN (addresses)", inp("proton.bypass", "text", 'placeholder="e.g. 10.10.30.40"'), "protonBypass")}`;
+    ${F("Devices that skip the VPN (addresses)", inp("proton.bypass", "text", 'placeholder="e.g. 10.10.30.40"'), "protonBypass")}`}`;
 }
 
 function renderForwards(){
   const devs = [["", "Type an address"]].concat(spec.leases.map(l => [l.name, l.name]));
   const fw = spec.forwards;
-  $("secForwards").innerHTML = `<h2>Port forwards <span class="badge new">NEW</span> ${ib("forwards")}</h2>
+  $("secForwards").innerHTML = `<h2>Port forwards ${ib("forwards")}</h2>
     <p class="help">Let people on the internet reach a service on one of your devices. Each one is a hole in your firewall, so add only what you need. To reach your own things from outside, a VPN such as Tailscale is safer and needs no forward.</p>
     ${fw.length ? `<div class="tw"><table class="t" style="min-width:1060px"><thead><tr><th scope="col" style="width:5%">On</th><th scope="col" style="width:15%">Name ${ib("fwName")}</th><th scope="col" style="width:10%">Protocol ${ib("fwProto")}</th><th scope="col" style="width:13%">Outside port ${ib("fwPort")}</th><th scope="col" style="width:17%">To device ${ib("fwTo")}</th><th scope="col" style="width:13%">Address</th><th scope="col" style="width:10%">Inside port ${ib("fwToPort")}</th><th scope="col" style="width:13%">Only from ${ib("fwFrom")}</th><th scope="col" style="width:4%"><span class="muted">Remove</span></th></tr></thead><tbody>
     ${fw.map((f, i) => {
@@ -405,7 +449,7 @@ function dropForwards(lease){
 function renderRules(){
   $("secRules").innerHTML = `<h2>Extra allow rules ${ib("rules")}</h2>
     <p class="help">Holes between VLANs beyond the Can reach boxes. Leave the port blank to allow everything to that address.</p>
-    <div class="tw"><table class="t" style="min-width:820px"><thead><tr><th scope="col" style="width:7%">On ${ib("ruleOn")}</th><th scope="col" style="width:22%">Name ${ib("ruleName")}</th><th scope="col" style="width:14%">From ${ib("ruleFrom")}</th><th scope="col" style="width:14%">To</th><th scope="col" style="width:16%">Dest IP ${ib("ruleIp")}</th><th scope="col" style="width:10%">Port ${ib("rulePort")}</th><th scope="col" style="width:12%">Proto ${ib("ruleProto")}</th><th scope="col" style="width:5%"><span class="muted">Remove</span></th></tr></thead><tbody>
+    ${!spec.rules.length ? `<p class="help">No extra rules.</p>` : `<div class="tw"><table class="t" style="min-width:820px"><thead><tr><th scope="col" style="width:7%">On ${ib("ruleOn")}</th><th scope="col" style="width:22%">Name ${ib("ruleName")}</th><th scope="col" style="width:14%">From ${ib("ruleFrom")}</th><th scope="col" style="width:14%">To</th><th scope="col" style="width:16%">Dest IP ${ib("ruleIp")}</th><th scope="col" style="width:10%">Port ${ib("rulePort")}</th><th scope="col" style="width:12%">Proto ${ib("ruleProto")}</th><th scope="col" style="width:5%"><span class="muted">Remove</span></th></tr></thead><tbody>
     ${spec.rules.map((r, i) => `<tr>
       <td><input type="checkbox" data-k="rules.${i}.on" data-t="bool" ${r.on ? "checked" : ""} aria-label="Rule on"></td>
       <td>${inp(`rules.${i}.name`, "text", 'aria-label="Rule name"')}</td>
@@ -415,7 +459,13 @@ function renderRules(){
       <td>${inp(`rules.${i}.port`, "text", 'aria-label="Port"')}</td>
       <td>${sel(`rules.${i}.proto`, [["tcp", "TCP"], ["udp", "UDP"], ["both", "Both"]], "text", 'aria-label="Protocol"')}</td>
       <td><button type="button" class="small del" data-act="delRule" data-i="${i}" aria-label="Remove rule">×</button></td></tr>`).join("")}
-    </tbody></table></div><button type="button" class="small" data-act="addRule" style="margin-top:10px">+ Rule</button>`;
+    </tbody></table></div>`}<button type="button" class="small" data-act="addRule" style="margin-top:10px">+ Rule</button>`;
+}
+
+function renderSafe(){
+  $("safeBox").innerHTML = `<h3>Revert timer <span class="badge new">NEW</span> ${ib("revert")}</h3>
+    <div class="safe">${F("Go back to the old settings if I don't confirm within", sel("revert", REVERT_CHOICES, "text", 'data-rerender="1"'))}
+    <p class="help" style="margin:0">${spec.revert === "none" ? "Devices keep new settings even if they lock you out." : "The time starts when the device powers back on. An AP's or switch's first setup has no timer."} Timer or not, every device keeps its previous settings as a backup. To go back: <code>potato-safe restore</code></p></div>`;
 }
 
 function fillInfoSlots(){ document.querySelectorAll("[data-info-slot]").forEach(el => { el.innerHTML = ib(el.dataset.infoSlot); }); }
@@ -423,7 +473,7 @@ function fillInfoSlots(){ document.querySelectorAll("[data-info-slot]").forEach(
 function renderAll(){
   const y = window.scrollY;
   closePop();
-  renderStart(); renderHardware(); renderMapCard(); renderGeneral(); renderVlans(); renderPorts(); renderLeases(); renderOthers(); renderProton(); renderForwards(); renderRules();
+  renderStart(); renderHardware(); renderMapCard(); renderGeneral(); renderVlans(); renderPorts(); renderLeases(); renderOthers(); renderProton(); renderForwards(); renderRules(); renderSafe();
   regen();
   window.scrollTo(0, y);
 }
@@ -526,7 +576,7 @@ function flash(btn, text){ const t = btn.textContent; btn.textContent = text; se
 function syncRouterPorts(){
   const d = deviceInfo(spec.router, "router");
   if (!d.lan.length) return;
-  spec.ports = d.lan.map(n => spec.ports.find(p => p.name === n) || { name: n, mode: "unused", vlan: lanVlanId() });
+  spec.ports = d.lan.map(n => spec.ports.find(p => p.name === n) || { name: n, mode: "access", vlan: lanVlanId() });
 }
 function syncSwitchPorts(sw){
   const names = sw.model === "read" && sw.read ? sw.read.lan : splitList(sw.customLan);
@@ -575,6 +625,8 @@ document.addEventListener("input", e => {
     if (el.dataset.t === "intOrNull") v = el.value === "" ? null : parseInt(el.value, 10);
     const k = el.dataset.k;
     const prev = getPath(spec, k);
+    const sm = k.match(/^vlans\.(\d+)\.(name|label)$/), sg = sm && spec.vlans[+sm[1]].sug;
+    if (sg){ sg[sm[2] + "On"] = v === ""; if (v === "") v = sg[sm[2]]; }   // emptied: back to the suggestion
     setPath(spec, k, v);
     if (/^vlans\.\d+\.name$/.test(k) && prev !== v){
       for (const o of spec.vlans) o.reach = o.reach.map(r => r === prev ? v : r);
@@ -599,6 +651,7 @@ document.addEventListener("input", e => {
 document.addEventListener("change", e => {
   const el = e.target;
   if (el.dataset.add !== undefined) return;
+  if (el.dataset.sug !== undefined){ if (el.value.trim()) useSuggestion(el.dataset.sug, { [el.dataset.f]: el.value.trim() }); return; }
   if (el.dataset.swcount !== undefined){ const sw = spec.switches[+el.dataset.swcount]; setSwitchCount(sw, parseInt(el.value, 10)); commit(`${sw.name}: number of ports`); renderAll(); return; }
   if (el.dataset.reach !== undefined){ commit(labelFor(el)); return; }
   if (!el.dataset.k) return;
@@ -614,6 +667,11 @@ document.addEventListener("change", e => {
       if (spec.mgmtVlan === old) spec.mgmtVlan = nv;
     }
   }
+  let again = false, t;
+  if ((t = k.match(/^ports\.(\d+)\./))) touched.add("port:router:" + spec.ports[+t[1]].name);
+  if ((t = k.match(/^switches\.(\d+)\.ports\.(\d+)\./))) touched.add(`port:${spec.switches[+t[1]].name}:${spec.switches[+t[1]].ports[+t[2]].name}`);
+  if ((t = k.match(/^leases\.(\d+)\./))) touched.add("lease:" + spec.leases[+t[1]].name);
+  if (/^vlans\.\d+\.internet$/.test(k) && el.value === "proton" && !spec.proton.on){ spec.proton.on = again = true; if (!spec.proton.conf) toast("VPN for the router is on now. Paste its config there."); }
   if (k === "router.model" || k === "router.customLan") syncRouterPorts();
   if (/^leases\.\d+\.name$/.test(k) && el.defaultValue && el.value && el.defaultValue !== el.value)
     for (const f of spec.forwards) if (f.to === el.defaultValue) f.to = el.value;
@@ -637,22 +695,30 @@ document.addEventListener("change", e => {
     x.link.port = pc.length ? (free || pc[0])[0] : "";
   }
   commit(labelFor(el));
-  if (el.dataset.rerender) renderAll();
+  if (el.dataset.rerender || again) renderAll();
 });
+function useSuggestion(name, given){
+  const x = leaseSuggestions().find(s => s.name === name); if (!x) return;
+  const l = Object.assign({ name: x.name, mac: "", vlan: x.vlan, host: x.host, link: { to: "", port: "" } }, given);
+  spec.leases.push(l); touched.add("lease:" + l.name);
+  commit("added reservation " + l.name); renderAll();
+}
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b || b.classList.contains("ib")) return;
   if (b.dataset.themeSet){ setTheme(b.dataset.themeSet); return; }
+  if (b.dataset.layoutSet){ setLayout(b.dataset.layoutSet); return; }
   if (b.dataset.tab){ activeTab = b.dataset.tab; renderTabs(); return; }
   if (b.dataset.dl){ download(b.dataset.dl === "runbook" ? "runbook.txt" : b.dataset.dl === "addresses" ? "network-addresses.csv" : b.dataset.dl, textFor(b.dataset.dl)); return; }
   if (b.dataset.copy){ navigator.clipboard.writeText(textFor(b.dataset.copy)).then(() => flash(b, "Copied")); return; }
   if (b.dataset.copytext){ navigator.clipboard.writeText(b.dataset.copytext).then(() => flash(b, "Copied")); return; }
   const act = b.dataset.act; if (!act) return;
+  if (act === "expand"){ const k = b.dataset.key; expanded.has(k) ? expanded.delete(k) : expanded.add(k); renderAll(); const n = document.querySelector(`[data-act="expand"][data-key="${CSS.escape(k)}"]`); if (n) n.focus({ preventScroll: true }); return; }
+  if (act === "useSug"){ useSuggestion(b.dataset.name, {}); return; }
   if (act === "undo"){ undo(); return; }
   if (act === "redo"){ redo(); return; }
   if (act === "openReport"){ openReport(); return; }
   const i = +b.dataset.i;
   let label = "";
-  const used = new Set(spec.vlans.map(v => v.id));
   switch (act){
     case "regenMd": spec.mobilityDomain = randHex(4); label = "new mobility domain"; break;
     case "showPw": { const x = b.parentElement.querySelector("input"); x.type = x.type === "password" ? "text" : "password"; b.textContent = x.type === "password" ? "Show" : "Hide"; return; }
@@ -669,13 +735,17 @@ document.addEventListener("click", e => {
       delete reads[t];
       break;
     }
-    case "addVlan": { let id = 70; while (used.has(id)) id += 10; label = `added VLAN ${id}`; spec.vlans.push({ id, name: "vlan" + id, label: "", internet: "wan", dns: "pihole", blockDns: false, admin: false, reach: [], dhcp: true, poolStart: 150, poolEnd: 230, lease: "24h", ssid: "", psk: randPass(20), sec: "sae-mixed", bands: "both", wifiOn: false, isolate: false, roaming: true }); break; }
+    case "addVlan": {
+      const n = addVlan(spec); label = `added VLAN ${n.vlan.id} (${n.vlan.name})`;
+      if (n.vlan.name === "mgmt" && spec.mgmtVlan !== n.vlan.id) toast(`Network gear added. To move your APs and switches there, set AP management VLAN to ${n.vlan.id} under General, and their router ports to VLAN ${n.vlan.id}.`);
+      break;
+    }
     case "delVlan": { const n = spec.vlans[i].name; if (!confirm(`Remove VLAN ${spec.vlans[i].id} (${n})?`)) return; spec.vlans.splice(i, 1); for (const o of spec.vlans) o.reach = o.reach.filter(r => r !== n); label = `removed VLAN ${n}`; break; }
     case "addAp": { const ap = newAp(); spec.aps.push(ap); label = "added " + ap.name; break; }
     case "delAp": { const n = spec.aps[i].name; spec.aps.splice(i, 1); renameEverywhere(n, ""); forgetNode("ap:" + n); label = "removed " + n; break; }
     case "addSwitch": { const sw = newSwitch(b.dataset.type); spec.switches.push(sw); label = "added " + sw.name; break; }
     case "delSwitch": { const n = spec.switches[i].name; if (!confirm(`Remove ${n}? Anything plugged into it becomes unconnected.`)) return; spec.switches.splice(i, 1); renameEverywhere(n, ""); forgetNode("sw:" + n); label = "removed " + n; break; }
-    case "addLease": { const vid = lanVlanId(); const n = uniqueName("device"); spec.leases.push({ name: n, mac: "", vlan: vid, host: nextHost(vid, 20), link: { to: "", port: "" } }); label = "added reservation " + n; break; }
+    case "addLease": { const vid = lanVlanId(); const n = uniqueName("device"); spec.leases.push({ name: n, mac: "", vlan: vid, host: nextHost(vid, 20), link: { to: "", port: "" } }); touched.add("lease:" + n); label = "added reservation " + n; break; }
     case "delLease": { const n = spec.leases[i].name; dropForwards(spec.leases[i]); spec.leases.splice(i, 1); forgetNode("dev:" + n); label = "removed " + n; break; }
     case "addOther": { const n = uniqueName("device"); spec.others.items.push(newOther(n)); label = "added " + n; break; }
     case "delOther": { const n = spec.others.items[i].name; spec.others.items.splice(i, 1); forgetNode("oth:" + n); label = "removed " + n; break; }
@@ -684,7 +754,7 @@ document.addEventListener("click", e => {
     case "addForward": spec.forwards.push({ on: true, name: "New forward", proto: "tcp", port: "", to: (spec.leases[0] || {}).name || "", ip: "", toPort: "", from: "" }); label = "added a port forward"; break;
     case "delForward": label = "removed port forward " + spec.forwards[i].name; spec.forwards.splice(i, 1); break;
     case "baselineHere": baseline = { name: "this plan at " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }), spec: JSON.parse(JSON.stringify(spec)) }; renderTabs(); toast("Changes from here on will show in this tab."); return;
-    case "addRule": spec.rules.push({ on: true, name: "New rule", src: "lan", dest: "servers", destIp: "", port: "", proto: "tcp" }); label = "added a rule"; break;
+    case "addRule": spec.rules.push({ on: true, name: "New rule", src: "lan", dest: (spec.vlans.find(v => v.name !== "lan") || spec.vlans[0]).name, destIp: "", port: "", proto: "tcp" }); label = "added a rule"; break;
     case "delRule": label = "removed rule " + spec.rules[i].name; spec.rules.splice(i, 1); break;
     case "backToPlanner": location.hash = ""; return;
     default: return; // map actions are handled in map.js
@@ -705,9 +775,11 @@ function reserveOther(i){
 
 /* ---------- plan file ---------- */
 $("btnExport").onclick = () => {
-  if (!confirm("The plan file contains your Wi-Fi passwords" + (spec.proton.conf ? " and VPN private key" : "") + ". Save it somewhere encrypted. Continue?")) return;
-  download("potato-tornado-plan.json", JSON.stringify(spec, null, 2), "application/json");
+  if (!confirm("The plan file contains your Wi-Fi passwords" + (vpnOf(spec).conf ? " and VPN private key" : "") + ". Save it somewhere encrypted. Continue?")) return;
+  download("potato-tornado-plan.json", planFile(), "application/json");
 };
+/* the plan as it's saved: a VPN config that's switched off stays out, so its key doesn't end up in a file by accident */
+function planFile(){ return JSON.stringify(Object.assign({}, spec, { proton: Object.assign({}, spec.proton, { conf: vpnOf(spec).conf }) }), null, 2); }
 function planFromText(text){
   const s = JSON.parse(text);
   if (!s || !s.vlans || !s.ports) throw new Error("this isn't a network plan file");
@@ -732,13 +804,14 @@ $("fileImport").onchange = async e => {
     spec = normalize(Object.assign(defaultSpec(), s));
     baseline = { name: f.name, spec: JSON.parse(JSON.stringify(spec)) };
     for (const k of Object.keys(reads)) delete reads[k];
+    expanded.clear(); touched.clear();
     if (typeof mapAfterRestore === "function") mapAfterRestore();
     commit("imported " + f.name);
     renderAll();
   } catch (err) { alert("Couldn't load that file: " + err.message); }
   e.target.value = "";
 };
-$("btnReset").onclick = () => { if (confirm("Start over from the defaults? (New random Wi-Fi passwords. You can undo this.)")) { spec = normalize(defaultSpec()); if (typeof mapAfterRestore === "function") mapAfterRestore(); commit("reset the plan"); renderAll(); } };
+$("btnReset").onclick = () => { if (confirm("Start over from the defaults? (New random Wi-Fi passwords. You can undo this.)")) { spec = normalize(defaultSpec()); expanded.clear(); touched.clear(); if (typeof mapAfterRestore === "function") mapAfterRestore(); commit("reset the plan"); renderAll(); } };
 window.addEventListener("beforeunload", e => { e.preventDefault(); e.returnValue = ""; });
 
 /* ---------- theme ---------- */
@@ -748,6 +821,24 @@ function setTheme(t){
   document.querySelectorAll("[data-theme-set]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.themeSet === t)));
   renderAll();
 }
+
+/* ---------- layout ----------
+   Widescreen: forms on the left, the map fixed on the right. It needs room, so narrower windows keep the standard layout. */
+const wideMq = matchMedia("(min-width:1600px)");
+const isWide = () => document.documentElement.dataset.layout === "wide" && wideMq.matches;
+function setLayout(l){
+  document.documentElement.dataset.layout = l;
+  try { localStorage.setItem("pt-layout", l); } catch (e) {}
+  showLayout();
+  if (l === "wide" && !wideMq.matches) toast("Widescreen needs a window at least 1,600 pixels wide. It switches over when there's room.");
+}
+function showLayout(){
+  document.querySelectorAll("[data-layout-set]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.layoutSet === (document.documentElement.dataset.layout || "standard"))));
+  view.init = false;   // the map changed size: fit it again
+  renderAll();
+}
+wideMq.addEventListener("change", showLayout);
+new ResizeObserver(() => document.documentElement.style.setProperty("--bar", document.querySelector(".topbar").offsetHeight + "px")).observe(document.querySelector(".topbar"));
 
 /* ---------- guide view ---------- */
 let plannerScroll = 0;
@@ -771,4 +862,5 @@ function route(){
 window.addEventListener("hashchange", route);
 
 document.querySelectorAll("[data-theme-set]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.themeSet === document.documentElement.dataset.theme)));
+document.querySelectorAll("[data-layout-set]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.layoutSet === (document.documentElement.dataset.layout || "standard"))));
 fillInfoSlots();

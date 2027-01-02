@@ -423,7 +423,7 @@ function nodeEditor(id){
   const routerOpts = PRESETS.filter(p => p.role === "router").map(p => [p.id, p.name]).concat([["read", "Read from device"], ["custom", "Custom"]]);
   const del = `<button type="button" class="small del" data-act="mapDelete">Delete</button>`;
   const edgeBtn = o && o.obj.link && o.obj.link.to ? `<button type="button" class="small" data-act="mapSelect" data-id="e:${esc(id)}">Edit its connection</button>` : "";
-  const hint = `<p class="note">Drag the round handle on the right of the box to another box to connect it.</p>`;
+  const hint = isWide() ? "" : `<p class="note">Drag the round handle on the right of the box to another box to connect it.</p>`;
   if (k === "modem") return `<h3>${iconHtml("modem")} Modem</h3><p class="note">Your internet connection. The planner doesn't configure it; if it's a modem and router in one, turn on its bridge mode on cutover day.</p>`;
   if (k === "wifi") return `<h3>${iconHtml("cloud")} Wi-Fi</h3><p class="note">Devices set to "Wi-Fi" or "Wi-Fi (roams between APs)" hang off this cloud, which every access point serves. To show which AP a device usually uses, connect it to that AP instead.</p>`;
   if (k === "router") return `<h3>${iconHtml("router")} Router</h3>${PF("Hostname", inp("hostname", "text", 'data-rerender="1"'), "hostname")}${PF("Model", sel("router.model", routerOpts, "text", 'data-rerender="1"'), "routerModel")}${hint}<div class="pbtns"><button type="button" class="small" data-act="mapOpen" data-sec="secHardware">Full settings</button></div>`;
@@ -586,24 +586,32 @@ function renderSidePanel(){
       <div class="pbtns"><button type="button" class="small" data-act="mapClear">Clear selection</button><button type="button" class="small del" data-act="mapDelete">Delete selected</button></div>`;
   }
   else if (addState.open) html = addForm();
+  if (!html && isWide()) html = `<p class="note">Click a box or cable on the map to edit it here. Drag a selected box's round handle to another box to connect them. Drag empty space to pan; Ctrl+scroll to zoom.</p>`;
   el.hidden = !html;
   el.innerHTML = html;
 }
 function renderMapCard(){
-  $("secMap").innerHTML = `<div class="row-head"><h2>Network map ${ib("map")}</h2>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="${addState.open ? "primary" : ""}" data-act="mapToggle" aria-expanded="${addState.open}">+ Add switch or device</button><button type="button" data-act="mapTidy">Tidy layout</button>${ib("mapTidy")}</div></div>
-    <p class="help">Click a box or line to edit it. Drag a selected box's round handle to another box to connect them. Drag empty space to pan; Ctrl+scroll or the buttons to zoom.</p>
-    <div class="maptools" role="toolbar" aria-label="Map tools">
-      <div class="seg" role="group" aria-label="Zoom"><button type="button" data-act="mapZoomOut" aria-label="Zoom out">−</button><span id="zoomPct" class="zpct" aria-live="polite">100%</span><button type="button" data-act="mapZoomIn" aria-label="Zoom in">+</button><button type="button" data-act="mapFit">Fit</button></div>
-      <label class="c"><input type="checkbox" id="wheelZoom" ${wheelZoom ? "checked" : ""}> Scroll wheel zooms map</label>${ib("wheelZoom")}
-      <span class="sp"></span>
-      <span class="muted" style="font-size:13px">Draw</span><div class="seg" role="group" aria-label="What connecting draws">${[["network", "Network cable"], ["planned", "Planned line"]].map(([v, l]) => `<button type="button" data-act="mapDraw" data-mode="${v}" aria-pressed="${drawMode === v}">${l}</button>`).join("")}</div>${ib("drawMode")}
-      <button type="button" id="btnConnect" data-act="mapConnect" disabled>Connect</button>${ib("connect")}
-    </div>
-    <div class="mapwrap"><div class="mapview" id="mapView" tabindex="-1"></div><div class="addpanel" id="sidePanel" hidden></div></div>
-    <div class="legend" id="mapLegend"></div>
-    <div class="exportbar"><b>Export</b> ${ib("mapExport")}<button type="button" class="small" data-act="mapPng">PNG</button><button type="button" class="small" data-act="mapSvg">SVG</button><button type="button" class="small primary" data-act="mapDxf">DXF for CAD</button>
-      <span class="muted" style="font-size:13px">Exports show the whole map. SVG and DXF keep exact coordinates on separate layers; DXF is in inches, 1 inch per 100 map pixels.</span></div>`;
+  const wide = isWide();
+  const title = `<h2>Network map ${ib("map")}</h2>`;
+  const add = `<button type="button" class="${addState.open ? "primary" : ""}" data-act="mapToggle" aria-expanded="${addState.open}">+ Add switch or device</button><button type="button" data-act="mapTidy">Tidy layout</button>${ib("mapTidy")}`;
+  const zoom = `<div class="seg" role="group" aria-label="Zoom"><button type="button" data-act="mapZoomOut" aria-label="Zoom out">−</button><span id="zoomPct" class="zpct" aria-live="polite">100%</span><button type="button" data-act="mapZoomIn" aria-label="Zoom in">+</button><button type="button" data-act="mapFit">Fit</button></div>`;
+  const wheel = `<label class="c"><input type="checkbox" id="wheelZoom" ${wheelZoom ? "checked" : ""}> Scroll wheel zooms map</label>${ib("wheelZoom")}`;
+  const draw = `<span class="muted" style="font-size:13px">Draw</span><div class="seg" role="group" aria-label="What connecting draws">${[["network", "Network cable"], ["planned", "Planned line"]].map(([v, l]) => `<button type="button" data-act="mapDraw" data-mode="${v}" aria-pressed="${drawMode === v}">${l}</button>`).join("")}</div>${ib("drawMode")}
+      <button type="button" id="btnConnect" data-act="mapConnect" disabled>Connect</button>${ib("connect")}`;
+  const view = `<div class="mapwrap"><div class="mapview" id="mapView" tabindex="-1"></div><div class="addpanel" id="sidePanel" hidden></div></div>`;
+  const exp = `<b>Export</b> ${ib("mapExport")}<button type="button" class="small" data-act="mapPng">PNG</button><button type="button" class="small" data-act="mapSvg">SVG</button><button type="button" class="small primary" data-act="mapDxf">DXF for CAD</button>`;
+  $("secMap").innerHTML = wide
+    // widescreen: one slim row above and below, so the map gets the height
+    ? `<div class="maptools" role="toolbar" aria-label="Map tools">${title}${zoom}<span class="sp"></span>${draw}<span class="sp"></span>${add}</div>
+      ${view}
+      <div class="mapfoot"><div class="legend" id="mapLegend"></div><div class="exportbar">${wheel}${exp}</div></div>`
+    : `<div class="row-head">${title}<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${add}</div></div>
+      <p class="help">Click a box or line to edit it. Drag a selected box's round handle to another box to connect them. Drag empty space to pan; Ctrl+scroll or the buttons to zoom.</p>
+      <div class="maptools" role="toolbar" aria-label="Map tools">${zoom}${wheel}<span class="sp"></span>${draw}</div>
+      ${view}
+      <div class="legend" id="mapLegend"></div>
+      <div class="exportbar">${exp}
+        <span class="muted" style="font-size:13px">Exports show the whole map. SVG and DXF keep exact coordinates on separate layers; DXF is in inches, 1 inch per 100 map pixels.</span></div>`;
   renderSidePanel();
 }
 

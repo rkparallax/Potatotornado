@@ -41,6 +41,83 @@ async def main():
         check("version shown", "v" + await J("PT_VERSION") in await pg.inner_text("header"))
         check("every info bubble has text", await J("[...document.querySelectorAll('[data-info]')].every(b => INFO[b.dataset.info])"))
         check("every guide link resolves", await J("""[...document.querySelectorAll('a[href^="#guide-"]')].every(a => document.getElementById(a.getAttribute('href').slice(1)))"""))
+
+        # a new plan is short
+        T = lambda q: pg.inner_text(q)
+        check("new plan: one VLAN, one AP", await J("document.querySelectorAll('#secVlans .item').length") == 1 and await J("spec.aps.length") == 1)
+        check("only the port in use shows, the rest sit behind a bar", await J("document.querySelectorAll('#secPorts tbody tr').length") == 1 and "4 more ports" in await T("#secPorts .more"))
+        await pg.click("#secPorts .more")
+        check("the bar shows all ports", await J("document.querySelectorAll('#secPorts tbody tr').length") == 5)
+        await pg.click("#secPorts .more")
+        await J("expanded.add('ports'); renderAll()"); await pg.select_option('[data-k="ports.3.mode"]', "trunk"); await pg.click("#secPorts .more"); await pg.wait_for_timeout(50)
+        await pg.select_option('[data-k="ports.3.mode"]', "access"); await pg.wait_for_timeout(50)
+        check("a port you changed stays visible", "lan4" in await T("#secPorts tbody"))
+        # suggestions
+        check("two suggested reservations, not in the plan", await J("document.querySelectorAll('#secLeases tr.ghost').length") == 2 and await J("spec.leases.length") == 0)
+        await pg.fill('[data-sug="nas"][data-f="mac"]', "aa:bb:cc:00:00:01"); await pg.keyboard.press("Tab"); await pg.wait_for_timeout(50)
+        check("typing a MAC adds the suggestion", await J("JSON.stringify(spec.leases.map(l => [l.name, l.mac, l.vlan, l.host]))") == '[["nas","aa:bb:cc:00:00:01",20,20]]')
+        check("one suggestion left", await J("document.querySelectorAll('#secLeases tr.ghost').length") == 1)
+        await pg.click('[data-act="addLease"]'); await pg.wait_for_timeout(50)
+        check("a reservation you just added stays visible without a MAC", await J("document.querySelectorAll('#secLeases tbody tr:not(.ghost)').length") == 2)
+        # VLANs with grey names
+        await pg.click('[data-act="addVlan"]'); await pg.wait_for_timeout(50)
+        nm = '[data-k="vlans.1.name"]'
+        check("new VLAN: grey name, usual settings", await pg.input_value(nm) == "" and await pg.get_attribute(nm, "placeholder") == "iot" and await J("spec.vlans[1].name === 'iot' && spec.vlans[1].blockDns && spec.vlans[1].ssid === 'Home-IoT'") and await T("#statusPill") == "Ready")
+        await pg.fill(nm, "things"); await pg.keyboard.press("Tab"); await pg.wait_for_timeout(50)
+        check("typing a name replaces it everywhere", await J("spec.vlans[1].name === 'things' && spec.vlans[0].reach.join() === 'things'"))
+        await pg.fill(nm, ""); await pg.keyboard.press("Tab"); await pg.wait_for_timeout(50)
+        check("emptying it brings the suggestion back", await J("spec.vlans[1].name === 'iot' && spec.vlans[0].reach.join() === 'iot'") and await T("#statusPill") == "Ready")
+        # VPN
+        check("VPN boxes hidden at first", await pg.locator('[data-k="proton.conf"]').count() == 0)
+        await pg.select_option('[data-k="vlans.1.internet"]', "proton"); await pg.wait_for_timeout(50)
+        check("choosing Through VPN turns the VPN on", await pg.is_checked('[data-k="proton.on"]') and await pg.locator('[data-k="proton.conf"]').count() == 1)
+        await pg.fill('[data-k="proton.conf"]', "[Interface]\nPrivateKey = tOpSeCrEt123\nAddress = 10.2.0.2/32\n[Peer]\nPublicKey = b\nEndpoint = 203.0.113.4:51820"); await pg.keyboard.press("Tab")
+        check("ready with a config", await T("#statusPill") == "Ready")
+        check("saved plan has the key while the VPN is on", "tOpSeCrEt123" in await J("planFile()"))
+        await pg.uncheck('[data-k="proton.on"]'); await pg.wait_for_timeout(50)
+        check("unticking it while a network needs it is an error", "VPN for the router is off" in await T("#msgs"))
+        check("saved plan leaves the key out", "tOpSeCrEt123" not in await J("planFile()"))
+        await pg.select_option('[data-k="vlans.1.internet"]', "wan"); await pg.wait_for_timeout(50)
+        check("no key in the scripts either", await J("!lastOut.files.some(f => f.text.includes('tOpSeCrEt123')) && lastOut.files.length > 0"))
+        await pg.check('[data-k="proton.on"]'); await pg.wait_for_timeout(50)
+        check("ticking it again brings the config back", "tOpSeCrEt123" in await pg.input_value('[data-k="proton.conf"]'))
+        # revert timer
+        await pg.select_option('[data-k="revert"]', "none"); await pg.wait_for_timeout(50)
+        check("no timer shows a warning", "revert timer is off" in (await T("#msgs")).lower())
+        await pg.select_option('[data-k="revert"]', "30"); await pg.wait_for_timeout(50)
+        check("30 minutes reaches the script", await J("lastOut.files[0].text.includes('|| TIMER=30')"))
+        # widescreen
+        box = lambda q: pg.evaluate("q => { const r = document.querySelector(q).getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }", q)
+        await pg.click('[data-layout-set="wide"]'); await pg.wait_for_timeout(100)
+        check("too narrow: stays standard and says why", await J("!isWide()") and "1,600" in await T("#toast"))
+        await pg.set_viewport_size({"width": 2560, "height": 1300}); await pg.evaluate("window.scrollTo(0, 0)"); await pg.wait_for_timeout(300)
+        m, v, e, h = await box("#secMap"), await box("#mapView"), await box("#sidePanel"), await box("#secHardware")
+        check("widescreen: forms left, map right, same width", h[0] < m[0] and h[0] + h[2] <= m[0] and abs(h[2] - m[2]) < 4, str([h, m]))
+        check("map is about two thirds of the height or more, edit block right below it", v[3] / 1300 > .62 and abs(e[1] - v[1] - v[3]) < 3 and m[1] + m[3] <= 1300, str([v, e]))
+        await pg.evaluate("window.scrollTo(0, 2500)"); await pg.wait_for_timeout(100)
+        check("the map stays in view while scrolling", abs((await box("#secMap"))[1] - m[1]) < 3)
+        await pg.locator('#mapView [data-node="ap:ap-1"]').click(); y = await J("scrollY")
+        check("clicking a box edits it below the map without moving the page", "ap-1" in await T("#sidePanel") and y == 2500, str(y))
+        for w, hh in ((2560, 1300), (1920, 950)):
+            await pg.set_viewport_size({"width": w, "height": hh}); await pg.wait_for_timeout(150)
+            await J("addState.open = true; selection.clear(); renderAll()")
+            a, e = await box('#sidePanel [data-act="mapAdd"]'), await box("#sidePanel")
+            check(f"Add to map button is visible at {w}", a[1] + a[3] <= e[1] + e[3] and e[1] + e[3] <= hh, str([a, e]))
+            await J("addState.open = false; renderAll()")
+        await pg.set_viewport_size({"width": 2560, "height": 1300})
+        await pg.reload(); await pg.wait_for_timeout(300)
+        check("layout is remembered", await J("isWide()"))
+        check("no sideways scrolling in widescreen", await J("document.documentElement.scrollWidth") <= 2560)
+        for w in (3440, 1920):
+            await pg.set_viewport_size({"width": w, "height": 1000 if w == 1920 else 1300}); await pg.wait_for_timeout(200)
+            check(f"widescreen fits {w}", await J("isWide()") and await J("document.documentElement.scrollWidth") <= w and (await box("#secMap"))[2] > 850)
+            await pg.screenshot(path=str(OUT / f"wide-{w}.png"))
+        await pg.set_viewport_size({"width": 1500, "height": 950}); await pg.click('[data-layout-set="standard"]'); await pg.wait_for_timeout(200)
+
+        # the rest uses a plan with every standard network
+        await J((ROOT / "test" / "fullplan.js").read_text().split("if (typeof module")[0] + """
+          spec = normalize(fullPlan({ defaultSpec, nextVlanPreset, addVlan })); window.FULL = JSON.stringify(spec); expanded.clear(); touched.clear(); expanded.add('leases').add('ports'); view.init = false; histReset(); renderAll()""")
+        check("full plan is ready", await T("#statusPill") == "Ready")
         await pg.locator("#secMap").scroll_into_view_if_needed()
 
         # select and edit
@@ -179,10 +256,10 @@ async def main():
         check("PNG export downloads", (OUT / "map.png").stat().st_size > 5000)
 
         # import an older plan, then undo the import
-        old = json.dumps(await J("(() => { const s = defaultSpec(); delete s.others; s.map = { pos: {} }; s.version = 2; return s; })()"))
+        old = json.dumps(await J("(() => { const s = JSON.parse(FULL); delete s.others; delete s.revert; delete s.proton.on; s.vlans.forEach(v => delete v.sug); s.map = { pos: {} }; s.version = 2; return s; })()"))
         cur = await J("spec.leases.length")
         await pg.set_input_files("#fileImport", files=[{"name": "old.json", "mimeType": "application/json", "buffer": old.encode()}]); await pg.wait_for_timeout(200)
-        check("older plan imports", await J("spec.version") == 3 and await pg.inner_text("#statusPill") == "Ready")
+        check("older plan imports", await J("spec.version") == 4 and await pg.inner_text("#statusPill") == "Ready")
         await pg.click("#btnUndo"); await pg.wait_for_timeout(100)
         check("import can be undone", await J("spec.leases.length") == cur)
 
@@ -224,6 +301,11 @@ async def main():
         await pg.locator("#secOut").screenshot(path=str(OUT / "changed.png"))
         await J("spec.prefix = '10.44'; spec.piholes = '10.44.10.53'; renderAll()")
         check("a new prefix says to run devices together", "--timer=60" in await pg.inner_text("#tabBody"))
+
+        # the top bar wraps on narrower windows; a guide link must still land below it
+        await pg.set_viewport_size({"width": 1100, "height": 900}); await J("location.hash = '#guide-safe'"); await pg.wait_for_timeout(300)
+        check("a guide heading isn't hidden under the top bar", await J("document.querySelector('#guide-safe h2').getBoundingClientRect().top >= document.querySelector('.topbar').offsetHeight"))
+        await J("location.hash = ''"); await pg.wait_for_timeout(200); await pg.set_viewport_size({"width": 1500, "height": 950})
 
         # looks
         await pg.locator("#secMap").scroll_into_view_if_needed(); await pg.screenshot(path=str(OUT / "map-light.png"))

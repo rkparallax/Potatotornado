@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Free, open-source, offline OpenWrt network planner and config generator.">
 <title>Potato Tornado Home Network Planner</title>
-<script>try{var t=localStorage.getItem("pt-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;}catch(e){}</script>
+<script>try{var t=localStorage.getItem("pt-theme");if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;if(localStorage.getItem("pt-layout")==="wide")document.documentElement.dataset.layout="wide";}catch(e){}</script>
 <style>
 /*STYLE*/
 </style>
@@ -27,6 +27,10 @@
     <label class="btn" for="fileImport">Import plan</label><input id="fileImport" type="file" accept=".json,application/json" hidden>
     <button id="btnReset" type="button">Reset</button>
     <span class="ibslot" data-info-slot="header"></span>
+    <div class="seg layoutseg" role="group" aria-label="Page layout">
+      <button type="button" data-layout-set="standard" aria-pressed="true">Standard</button>
+      <button type="button" data-layout-set="wide" aria-pressed="false">Widescreen</button>
+    </div><span class="layoutseg" data-info-slot="layout"></span>
     <div class="seg" role="group" aria-label="Color theme">
       <button type="button" data-theme-set="light" aria-pressed="true">Light</button>
       <button type="button" data-theme-set="dark" aria-pressed="false">Dark</button>
@@ -50,6 +54,7 @@
     <h2>Checks and outputs <span data-info-slot="checks"></span></h2>
     <p class="help">Errors stop the scripts from being built. Warnings and notes are worth reading but don't block anything.</p>
     <ul class="msgs" id="msgs" aria-live="polite"></ul>
+    <div class="sub" id="safeBox" style="margin:0 0 14px"></div>
     <div class="tabs" id="tabs" role="tablist"></div>
     <div id="tabBody"></div>
   </section>

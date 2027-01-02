@@ -6,10 +6,11 @@ const mod = { exports: {} };
 new Function("module", "require", m ? m[1] : src)(mod, require);
 const G = mod.exports;
 const mode = process.argv[3] || "defaults";
-const spec = G.defaultSpec();
+const spec = mode === "defaults" ? G.defaultSpec() : require("./fullplan.js")(G);
 if (mode !== "defaults") {
   spec.leases.forEach((l, i) => l.mac = "aa:bb:cc:00:11:" + (20 + i));
   spec.vlans[3].internet = "proton";
+  spec.proton.on = true;
   spec.proton.conf = "[Interface]\nPrivateKey = aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789abcdEFG=\nAddress = 10.2.0.2/32\n[Peer]\nPublicKey = ZyXwVuTsRqPoNmLkJiHgFeDcBa9876543210zyxwvUT=\nAllowedIPs = 0.0.0.0/0\nEndpoint = 203.0.113.45:51820";
   spec.proton.bypass = "10.10.30.40";
   spec.adminFrom = "10.10.10.10";

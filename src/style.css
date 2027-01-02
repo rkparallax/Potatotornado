@@ -16,7 +16,7 @@ html[data-theme="dark"]{
   color-scheme: dark;
 }
 *{box-sizing:border-box}
-html{scroll-padding-top:96px}
+html{scroll-padding-top:calc(var(--bar,76px) + 20px)}
 body{margin:0;background-color:var(--paper);color:var(--ink);font:14px/1.5 var(--body);
   background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px}
 a{color:var(--focus)}
@@ -82,6 +82,16 @@ table.t thead th{background:var(--soft);font-size:12px;font-weight:600;white-spa
 table.t tbody tr:last-child td,table.t tbody tr:last-child th{border-bottom:none}
 table.t td.ip{font:12.5px var(--mono);color:var(--muted);white-space:nowrap}
 table.t input,table.t select{min-height:34px;padding:4px 6px}
+
+/* the bar under a shortened list, and suggested rows */
+.more{width:100%;justify-content:center;border:1px dashed var(--rule);border-top:none;background:var(--soft);color:var(--muted);min-height:36px;font-size:13px}
+.more:hover{color:var(--ink);border-color:var(--ink)}
+.more + button{margin-top:10px}
+table.t tr.ghost td{color:var(--muted);font-style:italic}
+table.t tr.ghost input{border-style:dashed;background:transparent}
+input::placeholder,textarea::placeholder{color:var(--muted);opacity:.75}
+.safe{display:grid;grid-template-columns:minmax(260px,460px) minmax(0,1fr);gap:8px 20px;align-items:end}
+.safe code{font:12.5px var(--mono);background:var(--soft);padding:1px 5px}
 
 /* repeated items (APs, switches, VLANs) */
 .item{border:1px solid var(--rule);border-left:5px solid var(--ink);padding:12px 14px;margin-bottom:12px;background:color-mix(in srgb,var(--panel) 85%,var(--soft))}
@@ -184,7 +194,31 @@ pre.out{background:var(--code);color:var(--codeInk);font:12px/1.5 var(--mono);pa
 .titleblock div{padding:9px 14px;border-right:1px solid var(--ink)}
 .titleblock div:last-child{border-right:none}
 .titleblock b{display:block;font-size:11px;color:var(--muted);letter-spacing:.04em}
+/* widescreen: forms left, map fixed on the right */
+@media (min-width:1600px){
+  html[data-layout="wide"] main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;max-width:2560px;padding-top:16px}
+  html[data-layout="wide"] main > .card{grid-column:1;min-width:0}
+  html[data-layout="wide"] #secMap{grid-column:2;grid-row:1 / span 11;position:sticky;top:calc(var(--bar,76px) + 16px);height:calc(100vh - var(--bar,76px) - 32px);min-height:560px;display:flex;flex-direction:column;padding:12px 16px;gap:8px}
+  html[data-layout="wide"] #secMap .maptools{margin:0}
+  html[data-layout="wide"] .mapwrap{flex:1 1 0;min-height:0;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:0}
+  html[data-layout="wide"] .mapview{flex:1 1 0;height:auto;min-height:200px;resize:none}
+  html[data-layout="wide"] .addpanel{flex:0 0 auto;min-height:clamp(168px,15vh,260px);max-height:38vh;min-width:0;overflow:auto;border:1.5px solid var(--ink);border-top:none;padding:12px 14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));gap:6px 14px;align-content:start;align-items:end}
+  html[data-layout="wide"] .addpanel > :is(h3,.row-head,.note,.pbtns,.typegrid){grid-column:1 / -1}
+  html[data-layout="wide"] .typegrid{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+  html[data-layout="wide"] .legend,html[data-layout="wide"] .exportbar{margin:0}
+  html[data-layout="wide"] .mapfoot{display:flex;flex-wrap:wrap;gap:6px 24px;justify-content:space-between;align-items:center}
+  html[data-layout="wide"] .maptools h2{font-size:21px;display:flex;align-items:center;gap:6px}
+  html[data-layout="wide"] .maptools button{min-height:34px;padding:4px 10px}
+  html[data-layout="wide"] .maptools button.ib{min-height:20px;padding:0}
+  html[data-layout="wide"] .titleblock{max-width:2512px;margin-left:24px;margin-right:24px}
+}
+@media (min-width:2640px){
+  html[data-layout="wide"] main{grid-template-columns:1232px minmax(0,1fr);max-width:3300px}
+  html[data-layout="wide"] .titleblock{max-width:3252px;margin-left:auto;margin-right:auto}
+}
+@media (max-width:1100px){ .layoutseg{display:none!important} }
 @media (max-width:760px){
+  .safe{grid-template-columns:1fr}
   .topbar{position:static;padding:10px 14px}
   html{scroll-padding-top:12px}
   .titleblock{grid-template-columns:1fr 1fr}
