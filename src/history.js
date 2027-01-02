@@ -62,6 +62,7 @@ function labelFor(el){
   else if ((m = k.match(/^vlans\.(\d+)/))) who = "VLAN " + (spec.vlans[+m[1]] || {}).id;
   else if (el.dataset.reach !== undefined) who = "VLAN " + (spec.vlans[+el.dataset.reach] || {}).id;
   else if ((m = k.match(/^ports\.(\d+)/))) who = "router " + (spec.ports[+m[1]] || {}).name;
+  else if ((m = k.match(/^forwards\.(\d+)/))) who = "port forward " + (spec.forwards[+m[1]] || {}).name;
   else if ((m = k.match(/^map\.notes\.(\d+)/))) who = "note box";
   return (who ? who + ": " : "") + field.replace(/\s+/g, " ").slice(0, 60);
 }

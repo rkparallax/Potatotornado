@@ -2,6 +2,7 @@
 let spec = normalize(defaultSpec());
 let activeTab = "summary";
 let lastOut = null;
+let baseline = null;   // { name, spec }: the plan "What changed" compares with. Memory only: it holds passwords.
 const reads = {};   // pasted device output and parse results, per target ("router", "ap:0", "sw:1"); never saved
 
 const $ = id => document.getElementById(id);
@@ -31,6 +32,7 @@ function normalize(s){
     if (!Array.isArray(sw.ports)) sw.ports = [];
     if (!("read" in sw)) sw.read = null;
   }
+  s.forwards = (Array.isArray(s.forwards) ? s.forwards : []).map(f => Object.assign({ on: false, name: "", proto: "tcp", port: "", to: "", ip: "", toPort: "", from: "" }, f));
   if (!s.meshKey) s.meshKey = d.meshKey;
   if (!s.meshId) s.meshId = d.meshId;
   s.version = 3;
@@ -228,7 +230,7 @@ function renderHardware(){
   $("secHardware").innerHTML = `<div class="row-head"><h2>Hardware ${ib("hardware")}</h2><div style="display:flex;gap:6px;align-items:center"><button type="button" class="small" data-act="openReport">Report a tested device</button>${ib("report")}</div></div>
     <p class="help">Pick each device from the list, or read it straight from the device. The ports, the map, the checks and the runbook all follow what you set here.</p>
     ${routerHtml}
-    <div class="sub"><div class="row-head"><h3>Switches <span class="badge new">NEW</span> ${ib("switches")}</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="small" data-act="addSwitch" data-type="managed-web">+ Managed switch</button><button type="button" class="small" data-act="addSwitch" data-type="unmanaged">+ Unmanaged switch</button></div></div>
+    <div class="sub"><div class="row-head"><h3>Switches ${ib("switches")}</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="small" data-act="addSwitch" data-type="managed-web">+ Managed switch</button><button type="button" class="small" data-act="addSwitch" data-type="unmanaged">+ Unmanaged switch</button></div></div>
       ${swHtml || `<p class="help" style="margin:0">No switches yet. Add one here or from the map.</p>`}</div>
     <div class="sub"><div class="row-head"><h3>Access points ${ib("aps")}</h3><button type="button" class="primary small" data-act="addAp">+ Add access point</button></div>
       <p class="help" style="margin-top:0">Management addresses are on VLAN ${esc(spec.mgmtVlan)}${mg && mg.dhcp ? ` (pool .${mg.poolStart}–.${mg.poolEnd}: keep APs outside it)` : ""}. Turned-off APs get no script.</p>
@@ -359,7 +361,7 @@ function renderOthers(){
     </tbody></table></div>${o.items.length ? "" : `<p class="help">No devices yet.</p>`}<button type="button" class="small" data-act="addOther" style="margin-top:10px">+ Device</button>`;
   }
   const noteList = notes.length ? `<div class="sub"><h3>Note boxes in this list ${ib("noteBox")}</h3><ul style="margin:0;padding-left:20px">${notes.map(n => `<li>${iconHtml(n.icon || "note", 16)} ${esc(n.text.split("\n")[0] || "(empty note)")} <button type="button" class="small" data-act="noteUnlist" data-id="${esc(n.id)}">Remove from list</button></li>`).join("")}</ul></div>` : "";
-  $("secOthers").innerHTML = `<h2>Other devices <span class="badge new">NEW</span> ${ib("others")}</h2>
+  $("secOthers").innerHTML = `<h2>Other devices ${ib("others")}</h2>
     <p class="help">PCs, phones, TVs and the like, for the map only. They don't get a reserved address and never go into the scripts. Press Reserve to turn one into a DHCP reservation.</p>
     <div class="checks" style="margin-top:0">${chk("others.on", "<b>Show other devices</b> here and on the map", "", 'data-rerender="1"')}</div>${body}${noteList}`;
 }
@@ -371,6 +373,33 @@ function renderProton(){
     ${F("WireGuard config", `<textarea data-k="proton.conf" data-t="text" placeholder="[Interface]&#10;PrivateKey = ...&#10;Address = 10.2.0.2/32&#10;[Peer]&#10;PublicKey = ...&#10;Endpoint = 1.2.3.4:51820">${esc(spec.proton.conf)}</textarea>`, "protonConf")}
     <p class="help" id="protonParsed" style="margin:6px 0 12px">${pr.ok ? `Read: address ${esc(pr.address)} · endpoint ${esc(pr.endpointHost)}:${esc(pr.endpointPort)}` : (spec.proton.conf ? "Couldn't find PrivateKey, Address, PublicKey and Endpoint yet." : "No config pasted yet.")}</p>
     ${F("Devices that skip the VPN (addresses)", inp("proton.bypass", "text", 'placeholder="e.g. 10.10.30.40"'), "protonBypass")}`;
+}
+
+function renderForwards(){
+  const devs = [["", "Type an address"]].concat(spec.leases.map(l => [l.name, l.name]));
+  const fw = spec.forwards;
+  $("secForwards").innerHTML = `<h2>Port forwards <span class="badge new">NEW</span> ${ib("forwards")}</h2>
+    <p class="help">Let people on the internet reach a service on one of your devices. Each one is a hole in your firewall, so add only what you need. To reach your own things from outside, a VPN such as Tailscale is safer and needs no forward.</p>
+    ${fw.length ? `<div class="tw"><table class="t" style="min-width:1060px"><thead><tr><th scope="col" style="width:5%">On</th><th scope="col" style="width:15%">Name ${ib("fwName")}</th><th scope="col" style="width:10%">Protocol ${ib("fwProto")}</th><th scope="col" style="width:13%">Outside port ${ib("fwPort")}</th><th scope="col" style="width:17%">To device ${ib("fwTo")}</th><th scope="col" style="width:13%">Address</th><th scope="col" style="width:10%">Inside port ${ib("fwToPort")}</th><th scope="col" style="width:13%">Only from ${ib("fwFrom")}</th><th scope="col" style="width:4%"><span class="muted">Remove</span></th></tr></thead><tbody>
+    ${fw.map((f, i) => {
+      const opts = f.to && !devs.some(([v]) => v === f.to) ? devs.concat([[f.to, f.to + " (missing)"]]) : devs;
+      return `<tr>
+      <td><input type="checkbox" data-k="forwards.${i}.on" data-t="bool" ${f.on ? "checked" : ""} aria-label="Port forward on"></td>
+      <td>${inp(`forwards.${i}.name`, "text", 'aria-label="Port forward name" placeholder="e.g. Web server"')}</td>
+      <td>${sel(`forwards.${i}.proto`, [["tcp", "TCP"], ["udp", "UDP"], ["both", "Both"]], "text", 'aria-label="Protocol"')}</td>
+      <td>${inp(`forwards.${i}.port`, "text", 'class="mono" aria-label="Outside port" placeholder="e.g. 8443"')}</td>
+      <td>${sel(`forwards.${i}.to`, opts, "text", 'data-rerender="1" aria-label="To device"')}</td>
+      <td class="ip">${f.to ? esc(forwardTarget(spec, f).addr || "?") : inp(`forwards.${i}.ip`, "text", `class="mono" aria-label="Device address" placeholder="${esc(spec.prefix)}.10.20"`)}</td>
+      <td>${inp(`forwards.${i}.toPort`, "text", 'class="mono" aria-label="Inside port" placeholder="same"')}</td>
+      <td>${inp(`forwards.${i}.from`, "text", 'class="mono" aria-label="Only from" placeholder="anyone"')}</td>
+      <td><button type="button" class="small del" data-act="delForward" data-i="${i}" aria-label="Remove port forward ${esc(f.name)}">×</button></td></tr>`; }).join("")}
+    </tbody></table></div>` : `<p class="help">No port forwards. Nothing on the internet can start a connection into your network.</p>`}<button type="button" class="small" data-act="addForward" style="margin-top:10px">+ Port forward</button>`;
+}
+/* a reservation was deleted: switch its forwards off, so they can't end up at whatever gets the address next */
+function dropForwards(lease){
+  const hit = spec.forwards.filter(f => f.to === lease.name);
+  for (const f of hit){ f.on = false; f.ip = `${spec.prefix}.${lease.vlan}.${lease.host}`; f.to = ""; }
+  if (hit.length) toast(`Turned off ${hit.length === 1 ? `port forward "${hit[0].name}"` : hit.length + " port forwards"}: ${lease.name} was removed.`);
 }
 
 function renderRules(){
@@ -394,7 +423,7 @@ function fillInfoSlots(){ document.querySelectorAll("[data-info-slot]").forEach(
 function renderAll(){
   const y = window.scrollY;
   closePop();
-  renderStart(); renderHardware(); renderMapCard(); renderGeneral(); renderVlans(); renderPorts(); renderLeases(); renderOthers(); renderProton(); renderRules();
+  renderStart(); renderHardware(); renderMapCard(); renderGeneral(); renderVlans(); renderPorts(); renderLeases(); renderOthers(); renderProton(); renderForwards(); renderRules();
   regen();
   window.scrollTo(0, y);
 }
@@ -420,13 +449,14 @@ function regen(){
 
 function renderTabs(){
   const out = lastOut;
-  const tabs = [["summary", "Address plan"]];
+  const tabs = [["summary", "Address plan"], ["changed", "What changed"]];
   if (out.runbook) tabs.push(["runbook", "Runbook"]);
   for (const f of out.files) tabs.push(["file:" + f.name, f.name]);
   if (!tabs.some(t => t[0] === activeTab)) activeTab = "summary";
   $("tabs").innerHTML = tabs.map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === activeTab}" class="${k === activeTab ? "on" : ""}" data-tab="${esc(k)}">${esc(l)}</button>`).join("");
   const body = $("tabBody");
   if (activeTab === "summary") body.innerHTML = summaryHtml();
+  else if (activeTab === "changed") body.innerHTML = changedHtml();
   else if (activeTab === "runbook") body.innerHTML = `<div class="outbar"><button type="button" class="primary" data-dl="runbook">Download runbook.txt</button><button type="button" data-copy="runbook">Copy</button>${ib("runbook")}</div><pre class="out" tabindex="0">${esc(out.runbook)}</pre>`;
   else {
     const f = out.files.find(f => "file:" + f.name === activeTab);
@@ -451,6 +481,22 @@ function summaryHtml(){
   }).join("");
   return `<div class="outbar"><button type="button" data-dl="addresses">Download address list (CSV)</button>${ib("addressPlan")}<span class="muted" style="font-size:13px">for bookmarks and your password manager</span></div>
   <div class="tw"><table class="t" style="min-width:900px"><thead><tr><th scope="col" style="width:7%">VLAN</th><th scope="col" style="width:15%">Name</th><th scope="col" style="width:12%">Subnet</th><th scope="col" style="width:10%">DHCP</th><th scope="col" style="width:12%">SSID</th><th scope="col" style="width:8%">Internet</th><th scope="col" style="width:7%">DNS</th><th scope="col" style="width:13%">Can reach</th><th scope="col" style="width:16%">Fixed addresses</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+function changedHtml(){
+  const bar = `<div class="outbar"><label class="btn" for="fileCompare">Compare with a plan file</label><input id="fileCompare" type="file" accept=".json,application/json" hidden><button type="button" data-act="baselineHere">Compare from here on</button>${ib("changed")}</div>`;
+  if (!baseline) return bar + `<p class="help">See what's different from an earlier plan, and which devices need their script run again. Pick the plan file you last applied, or press <b>Compare from here on</b> before you start editing. Importing a plan does that for you.</p>`;
+  let c;
+  try { c = comparePlans(baseline.spec, spec); } catch (e) { console.error(e); return bar + `<p class="help">Couldn't compare with ${esc(baseline.name)}: ${esc(e.message)}</p>`; }
+  const groups = new Map();
+  for (const x of c.changes) groups.set(x.area, (groups.get(x.area) || []).concat(x.text));
+  const head = `<p class="help">Compared with <b>${esc(baseline.name)}</b>. Passwords and keys are only marked as changed, never shown.</p>`;
+  if (!c.changes.length) return bar + head + `<ul class="msgs"><li class="info">Nothing changed.</li></ul>`;
+  const run = c.note ? `<ul class="msgs"><li class="warn">${esc(c.note)}</li></ul>`
+    : c.rerun.length ? `<div class="tw"><table class="t" style="min-width:520px"><thead><tr><th scope="col" style="width:22%">Device</th><th scope="col" style="width:30%">File</th><th scope="col">What to do</th></tr></thead><tbody>${c.rerun.map(r => `<tr><th scope="row">${esc(r.device)}</th><td class="mono">${esc(r.file) || "—"}</td><td>${esc(r.how)}</td></tr>`).join("")}</tbody></table></div>
+      <p class="help">${c.together && c.rerun.length > 1 ? "<b>These belong together.</b> The changes affect how an AP or switch reaches the router, so it can't be reached until both sides have changed. Run the AP and switch scripts first, with <code>--timer=60</code>, then the router's. When everything is back, confirm the router, then each of the others." : c.rerun.length > 1 ? "Do them one at a time, in this order, and confirm each one before the next." : "Confirm it after the reboot."}</p>`
+    : `<ul class="msgs"><li class="info">No device needs its script run again: these changes don't reach any script.</li></ul>`;
+  return bar + head + `<h3 style="margin-bottom:8px">Run again</h3>${run}<h3 style="margin:16px 0 8px">Changes</h3><div class="tw"><table class="t" style="min-width:520px"><tbody>${[...groups].map(([k, v]) => `<tr><th scope="row" style="width:30%">${esc(k)}</th><td>${v.map(esc).join("<br>")}</td></tr>`).join("")}</tbody></table></div>`;
 }
 
 function addressCsv(){
@@ -569,6 +615,8 @@ document.addEventListener("change", e => {
     }
   }
   if (k === "router.model" || k === "router.customLan") syncRouterPorts();
+  if (/^leases\.\d+\.name$/.test(k) && el.defaultValue && el.value && el.defaultValue !== el.value)
+    for (const f of spec.forwards) if (f.to === el.defaultValue) f.to = el.value;
   let m;
   if ((m = k.match(/^aps\.(\d+)\.model$/))){
     const ap = spec.aps[+m[1]], d = deviceInfo(ap, "ap");
@@ -628,11 +676,14 @@ document.addEventListener("click", e => {
     case "addSwitch": { const sw = newSwitch(b.dataset.type); spec.switches.push(sw); label = "added " + sw.name; break; }
     case "delSwitch": { const n = spec.switches[i].name; if (!confirm(`Remove ${n}? Anything plugged into it becomes unconnected.`)) return; spec.switches.splice(i, 1); renameEverywhere(n, ""); forgetNode("sw:" + n); label = "removed " + n; break; }
     case "addLease": { const vid = lanVlanId(); const n = uniqueName("device"); spec.leases.push({ name: n, mac: "", vlan: vid, host: nextHost(vid, 20), link: { to: "", port: "" } }); label = "added reservation " + n; break; }
-    case "delLease": { const n = spec.leases[i].name; spec.leases.splice(i, 1); forgetNode("dev:" + n); label = "removed " + n; break; }
+    case "delLease": { const n = spec.leases[i].name; dropForwards(spec.leases[i]); spec.leases.splice(i, 1); forgetNode("dev:" + n); label = "removed " + n; break; }
     case "addOther": { const n = uniqueName("device"); spec.others.items.push(newOther(n)); label = "added " + n; break; }
     case "delOther": { const n = spec.others.items[i].name; spec.others.items.splice(i, 1); forgetNode("oth:" + n); label = "removed " + n; break; }
     case "reserveOther": { const n = spec.others.items[i].name; reserveOther(i); label = n + ": gave it a reserved address"; toast(`${n} moved to DHCP reservations. Add its MAC there.`); break; }
     case "noteUnlist": { const nb = spec.map.notes.find(x => x.id === b.dataset.id); if (nb) nb.inList = false; label = "note box: removed from list"; break; }
+    case "addForward": spec.forwards.push({ on: true, name: "New forward", proto: "tcp", port: "", to: (spec.leases[0] || {}).name || "", ip: "", toPort: "", from: "" }); label = "added a port forward"; break;
+    case "delForward": label = "removed port forward " + spec.forwards[i].name; spec.forwards.splice(i, 1); break;
+    case "baselineHere": baseline = { name: "this plan at " + new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }), spec: JSON.parse(JSON.stringify(spec)) }; renderTabs(); toast("Changes from here on will show in this tab."); return;
     case "addRule": spec.rules.push({ on: true, name: "New rule", src: "lan", dest: "servers", destIp: "", port: "", proto: "tcp" }); label = "added a rule"; break;
     case "delRule": label = "removed rule " + spec.rules[i].name; spec.rules.splice(i, 1); break;
     case "backToPlanner": location.hash = ""; return;
@@ -657,12 +708,29 @@ $("btnExport").onclick = () => {
   if (!confirm("The plan file contains your Wi-Fi passwords" + (spec.proton.conf ? " and VPN private key" : "") + ". Save it somewhere encrypted. Continue?")) return;
   download("potato-tornado-plan.json", JSON.stringify(spec, null, 2), "application/json");
 };
+function planFromText(text){
+  const s = JSON.parse(text);
+  if (!s || !s.vlans || !s.ports) throw new Error("this isn't a network plan file");
+  return s;
+}
+/* "What changed": compare with a plan file, without loading it */
+document.addEventListener("change", async e => {
+  if (e.target.id !== "fileCompare") return;
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const s = planFromText(await f.text());
+    const fill = {};   // keys older plans don't have would otherwise get new random values and look changed
+    for (const k of ["mobilityDomain", "meshId", "meshKey"]) fill[k] = spec[k];
+    baseline = { name: f.name, spec: normalize(Object.assign(defaultSpec(), fill, s)) };
+    renderTabs();
+  } catch (err) { alert("Couldn't compare with that file: " + err.message); e.target.value = ""; }
+});
 $("fileImport").onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   try {
-    const s = JSON.parse(await f.text());
-    if (!s.vlans || !s.ports) throw new Error("this isn't a network plan file");
+    const s = planFromText(await f.text());
     spec = normalize(Object.assign(defaultSpec(), s));
+    baseline = { name: f.name, spec: JSON.parse(JSON.stringify(spec)) };
     for (const k of Object.keys(reads)) delete reads[k];
     if (typeof mapAfterRestore === "function") mapAfterRestore();
     commit("imported " + f.name);

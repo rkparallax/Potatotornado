@@ -13,7 +13,7 @@ function randPass(len){
   return s.replace(/(.{5})(?=.)/g, "$1-");
 }
 
-const PT_VERSION = "0.2.0";
+const PT_VERSION = "0.3.3";
 const REPO_URL = "https://github.com/rkparallax/Potatotornado";
 
 /* Wi-Fi "Plugged into" targets. "~" can't appear in a device name, so these never clash with one. */
@@ -24,14 +24,25 @@ const wifiLabel = to => to === WIFI ? "Wi-Fi" : to === WIFI_ROAM ? "Wi-Fi (roams
 
 /* ---------- hardware presets ----------
    Only devices someone has run these scripts on are marked tested. To add one, copy a row and fill in
-   the values from the device's own /etc/board.json (the "Read from device" box shows them). */
+   the values from the device's own /etc/board.json (the "Read from device" box shows them).
+   flash: optional runbook steps for getting OpenWrt onto it, one array of lines per step. Models without one get general steps. */
 const PRESETS = [
-  { id: "glinet,gl-mt6000", name: "GL.iNet Flint 2 (GL-MT6000)", role: "router", tested: true,
+  { id: "glinet,gl-mt6000", name: "GL.iNet Flint 2 (GL-MT6000)", short: "Flint 2", role: "router", tested: true,
     wan: "eth1", lan: ["lan1","lan2","lan3","lan4","lan5"], bands: ["2.4 GHz","5 GHz"],
     wiki: "https://openwrt.org/toh/gl.inet/gl-mt6000", note: "Reference router for this tool. lan1 is the 2.5G port." },
-  { id: "zyxel,nwa50ax-pro", name: "Zyxel NWA50AX Pro", role: "ap", tested: true,
+  { id: "zyxel,nwa50ax-pro", name: "Zyxel NWA50AX Pro", short: "NWA50AX Pro", role: "ap", tested: true,
     wan: "", lan: ["eth0"], bands: ["2.4 GHz","5 GHz"],
-    wiki: "https://openwrt.org/toh/zyxel/nwa50ax_pro", note: "Wired and mesh uplinks both tested. Flash steps are in the runbook." }
+    wiki: "https://openwrt.org/toh/zyxel/nwa50ax_pro", note: "Wired and mesh uplinks both tested. Flash steps are in the runbook.",
+    flash: c => [
+      [`Still on Zyxel firmware: plug it into ${c.port} and power it.`,
+       `It gets an address from the ${c.netName} pool (${c.pool}). Find it in LuCI > Status > Overview > Active DHCP Leases`,
+       "and open it from your PC (the primary VLAN can reach management)."],
+      ["Log in (admin / password on the label), cancel the wizard. Check Current Image num = 1: Maintenance > Diagnostics >",
+       "Collect Now > Download, extract it and search for \"Current Image\" (debug/diag_zysh_system/diag_zysh_system.dbg).",
+       "If it isn't 1, flash the same Zyxel firmware once and check again. Then Maintenance > File Manager > Firmware Package:",
+       "upload the factory image for the NWA50AX Pro from the OpenWrt firmware selector, renamed to something short such as",
+       "openwrt.bin (long names fail with \"errno -25000\"). The upload page never finishes; give it 10 minutes."]
+    ] }
 ];
 const presetById = id => PRESETS.find(p => p.id === id) || null;
 
@@ -132,6 +143,7 @@ function defaultSpec(){
     others: { on: false, items: [] },
     map: { pos: {}, bends: {}, planned: [], notes: [] },
     proton: { conf: "", bypass: "" },
+    forwards: [],
     rules: [
       { on: false, name: "Example: server to one IoT device", src: "servers", dest: "iot", destIp: "10.10.30.40", port: "8080", proto: "tcp" }
     ]
@@ -146,6 +158,7 @@ const normMac = s => String(s || "").trim().toLowerCase().replace(/-/g, ":");
 const isMac = s => /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(s);
 const ip = (spec, vlanId, host) => `${spec.prefix}.${vlanId}.${host}`;
 const gw = (spec, v) => ip(spec, v.id, 1);
+const oneLine = s => String(s == null ? "" : s).replace(/[\r\n]+/g, " ");   // text that goes into a script comment
 const isMesh = ap => ap.uplink === "mesh";
 const apVlanId = (spec, ap) => isMesh(ap) ? ap.meshVlan : spec.mgmtVlan;
 const apCh5 = (spec, ap) => isMesh(ap) ? spec.routerRadio.ch5 : ap.ch5;
@@ -194,6 +207,29 @@ function parseProton(conf){
   r.ok = !!(r.privateKey && r.publicKey && r.address && r.endpointHost && r.endpointPort);
   return r;
 }
+
+/* ---------- port forwards ----------
+   { on, name, proto: tcp|udp|both, port: "8443" or "21115-21119", to: reservation name ("" = use ip), ip, toPort: "" = same, from: "" = anyone } */
+function parsePorts(s){
+  const m = String(s == null ? "" : s).trim().match(/^(\d{1,5})(?:-(\d{1,5}))?$/);
+  if (!m) return null;
+  const from = +m[1], to = m[2] ? +m[2] : from;
+  return from >= 1 && to <= 65535 && from <= to ? { from, to, text: from === to ? String(from) : `${from}-${to}` } : null;
+}
+const isSource = s => { const m = String(s).match(/^([\d.]+)(?:\/(\d{1,2}))?$/); return !!m && isIPv4(m[1]) && (m[2] === undefined || (+m[2] >= 1 && +m[2] <= 32)); };
+/* where a forward really goes: address, VLAN, reservation and ports */
+function forwardTarget(spec, f){
+  const lease = f.to ? (spec.leases || []).find(l => l.name === f.to) || null : null;
+  const addr = f.to ? (lease ? ip(spec, lease.vlan, lease.host) : "") : String(f.ip || "").trim();
+  const vlan = lease ? spec.vlans.find(v => v.id === lease.vlan) || null : spec.vlans.find(v => addr.startsWith(`${spec.prefix}.${v.id}.`)) || null;
+  const out = parsePorts(f.port);
+  const inside = String(f.toPort || "").trim() ? parsePorts(f.toPort) : out;
+  return { lease, addr, vlan, out, inside };
+}
+const PROTO_TEXT = { tcp: "TCP", udp: "UDP", both: "TCP+UDP" };
+const protoUci = p => p === "both" ? "tcp udp" : p === "udp" ? "udp" : "tcp";
+/* services that get attacked within hours of being opened to the internet */
+const RISKY_PORTS = { 21: "FTP", 22: "SSH", 23: "Telnet", 53: "DNS", 139: "Windows file sharing", 445: "Windows file sharing", 1433: "a database", 3306: "a database", 3389: "Remote Desktop", 5432: "a database", 5900: "VNC", 6379: "a database", 8006: "Proxmox" };
 
 /* ---------- analysis ---------- */
 function analyze(spec){
@@ -452,24 +488,173 @@ function analyze(spec){
     if (r.port && !/^\d+(-\d+)?$/.test(r.port)) errors.push(`Rule "${r.name}": port must be a number or a range like 8000-8100.`);
   }
 
+  // Port forwards
+  const forwards = [];
+  for (const f of spec.forwards || []){
+    if (!f.on) continue;
+    const who = `Port forward "${f.name || "(no name)"}"`;
+    const before = errors.length;
+    const t = forwardTarget(spec, f);
+    if (!String(f.name || "").trim()) errors.push("A port forward has no name.");
+    if (!PROTO_TEXT[f.proto]) errors.push(`${who}: protocol must be TCP, UDP or both.`);
+    if (!t.out) errors.push(`${who}: outside port must be a number from 1 to 65535, or a range like 21115-21119.`);
+    else if (!t.inside) errors.push(`${who}: inside port must be a number from 1 to 65535, or blank for the same port.`);
+    else if (t.out.from !== t.out.to && t.inside.text !== t.out.text) errors.push(`${who}: a range keeps its port numbers, so leave the inside port blank.`);
+    else if (t.out.from === t.out.to && t.inside.from !== t.inside.to) errors.push(`${who}: one outside port can't go to a range of inside ports.`);
+    if (f.to && !t.lease) errors.push(`${who} goes to "${f.to}", which isn't in DHCP reservations.`);
+    else if (!f.to && !t.addr) errors.push(`${who}: pick a device, or type its address.`);
+    else if (!isIPv4(t.addr)) errors.push(`${who}: "${t.addr}" is not an IPv4 address.`);
+    else if (!t.vlan) errors.push(`${who}: ${t.addr} is not inside any VLAN subnet.`);
+    else if (spec.vlans.some(v => gw(spec, v) === t.addr)) errors.push(`${who} goes to the router itself, which would open the router to the internet. Use a VPN such as Tailscale to manage it remotely.`);
+    else if (/\.(0|255)$/.test(t.addr)) errors.push(`${who}: ${t.addr} isn't a device address.`);
+    const from = splitList(f.from);
+    for (const x of from) if (!isSource(x)) errors.push(`${who}: "${x}" in Only from is not an IPv4 address or a range like 203.0.113.0/24.`);
+    if (from.length > 1) errors.push(`${who}: Only from takes one address or range. Add a second forward for another one.`);
+    if (errors.length > before) continue;
+
+    for (const o of forwards){
+      const protoClash = o.f.proto === "both" || f.proto === "both" || o.f.proto === f.proto;
+      if (!protoClash || o.t.out.to < t.out.from || o.t.out.from > t.out.to) continue;
+      if (o.from && from[0] && o.from !== from[0]) continue;   // same port, different allowed sources
+      errors.push(`Port forwards "${o.f.name}" and "${f.name}" both use outside port ${t.out.text}. Each outside port can go to one device.`);
+    }
+    const infra = spec.aps.some(a => byId[apVlanId(spec, a)] && ip(spec, apVlanId(spec, a), a.host) === t.addr) || (mgmt && (spec.switches || []).some(sw => isManaged(sw) && ip(spec, mgmt.id, sw.host) === t.addr));
+    if (infra) warnings.push(`${who} goes to one of your APs or switches. That opens its admin page to the internet.`);
+    const risky = Object.keys(RISKY_PORTS).map(Number).find(p => p >= t.inside.from && p <= t.inside.to);
+    if (risky && !from.length) warnings.push(`${who} opens ${RISKY_PORTS[risky]} (port ${risky}) to the whole internet, and bots will find it within hours. A VPN such as Tailscale is safer, or limit it with Only from.`);
+    if (t.lease && !isMac(normMac(t.lease.mac))) warnings.push(`${who}: ${t.lease.name} has no MAC address in DHCP reservations yet, so it may not be at ${t.addr}. Add its MAC.`);
+    if (!t.lease && !spec.leases.some(l => byId[l.vlan] && ip(spec, l.vlan, l.host) === t.addr)) warnings.push(`${who}: ${t.addr} has no DHCP reservation. If the device's address changes, the forward goes to whatever gets that address next.`);
+    if (t.vlan.internet === "none") warnings.push(`${who}: ${t.vlan.name} has no internet on purpose, but this lets the internet start connections to ${t.addr}.`);
+    forwards.push({ f, t, from: from[0] || "", vpn: t.vlan.internet === "proton" && !bypass.includes(t.addr) });
+  }
+  if (forwards.length) infos.push(`Port forwards on: ${forwards.map(x => `${x.f.name} (${PROTO_TEXT[x.f.proto]} ${x.t.out.text} to ${x.t.addr}${x.t.inside.text !== x.t.out.text ? ":" + x.t.inside.text : ""})`).join(", ")}. They work once this router is connected to the modem and has a public address.`);
+
   if (spec.benchMode) infos.push("Bench mode is on: devices get the router as their DNS server, so things resolve before the Pi-holes move over. Turn it off on cutover day and re-run the scripts.");
 
-  return { errors, warnings, infos, byName, byId, mgmt, piholes, piholeVlan, proton, usesProton, bypass, adminFrom, rInfo };
+  return { errors, warnings, infos, byName, byId, mgmt, piholes, piholeVlan, proton, usesProton, bypass, adminFrom, forwards, rInfo };
 }
 
+/* ---------- safe apply ----------
+   Every script keeps a copy of the settings it replaces. Unless the new ones are confirmed in time, the device puts
+   the old ones back and reboots. These two files go onto the device as they are (plain /bin/sh). */
+const SAFE_TOOL = [
+  "#!/bin/sh",
+  "# potato-safe: puts the old settings back unless the new ones are confirmed. Installed by Potato Tornado.",
+  "#   potato-safe confirm   keep the new settings",
+  "#   potato-safe restore   go back to the settings from before the last change, now",
+  "#   potato-safe status    show whether it is waiting for a confirm",
+  "S=/etc/potato-safe",
+  "STATE=/etc/netplan-generated.state",
+  'CFGS="system network wireless dhcp firewall pbr"',
+  'SVCS="dnsmasq odhcpd firewall"   # the AP and switch scripts turn these off',
+  'note() { echo "$*"; logger -t potato-safe "$*" 2>/dev/null; return 0; }',
+  "",
+  "save() {   # $1 = minutes to wait for a confirm, 0 = no timer",
+  '  case "$1" in ""|*[!0-9]*) return 1;; esac',
+  "  # while a change is unconfirmed, keep the older copy: it is the last one known to work",
+  "  if [ ! -f $S/pending ]; then",
+  "    umask 077",
+  "    rm -rf $S/new; mkdir -p $S/new/config && chmod 700 $S || return 1",
+  "    for c in $CFGS; do",
+  '      if [ -f "/etc/config/$c" ]; then cp -p "/etc/config/$c" $S/new/config/ || return 1; fi',
+  "    done",
+  "    if [ -f $STATE ]; then cp -p $STATE $S/new/state || return 1; fi",
+  '    for s in $SVCS; do [ -x "/etc/init.d/$s" ] && "/etc/init.d/$s" enabled && echo "$s"; done > $S/new/enabled',
+  "    echo ok > $S/new/complete && sync || return 1",
+  "    [ -s $S/new/complete ] || return 1",
+  "    rm -rf $S/old; if [ -d $S/good ]; then mv $S/good $S/old || return 1; fi",
+  "    mv $S/new $S/good || return 1",
+  "    rm -rf $S/old",
+  "  fi",
+  "  rm -f $S/last",
+  '  if [ "$1" = 0 ]; then rm -f $S/pending; else echo "$1" > $S/pending && [ -s $S/pending ] || return 1; fi',
+  "  sync",
+  "}",
+  "",
+  "restore() {",
+  '  [ -s $S/good/complete ] || { echo "There are no saved settings to go back to."; return 1; }',
+  "  # from here on a power cut is fine: the next boot sees this file and finishes the job",
+  "  if [ -f $S/pending ]; then mv $S/pending $S/restoring; else echo 1 > $S/restoring; fi",
+  "  sync",
+  "  for f in $S/good/config/*; do",
+  '    n=$(basename "$f"); cp -p "$f" "/etc/config/.$n.new" && mv "/etc/config/.$n.new" "/etc/config/$n"',
+  "  done",
+  "  if [ -f $S/good/state ]; then cp -p $S/good/state $STATE; else rm -f $STATE; fi",
+  "  for s in $SVCS; do",
+  '    [ -x "/etc/init.d/$s" ] || continue',
+  '    if grep -qx "$s" $S/good/enabled; then "/etc/init.d/$s" enable; else "/etc/init.d/$s" disable; fi',
+  "  done",
+  '  echo "The old settings were put back: $(date)" > $S/last',
+  "  sync; rm -f $S/restoring; sync",
+  '  note "Old settings are back. Rebooting."',
+  "  reboot",
+  "}",
+  "",
+  'case "$1" in',
+  '  save) save "$2";;',
+  "  confirm)",
+  "    if mv $S/pending $S/confirmed 2>/dev/null; then sync; note \"Confirmed. The new settings stay.\"",
+  '    elif [ -f $S/restoring ]; then echo "Too late: the old settings are being put back."; exit 1',
+  '    elif [ -f $S/last ]; then echo "Nothing to confirm. $(cat $S/last)"; exit 1',
+  '    else echo "Nothing to confirm: no timer is running."; fi;;',
+  "  restore) restore;;",
+  "  timer)",
+  "    if [ -f $S/restoring ]; then restore; exit; fi",
+  "    [ -f $S/pending ] || exit 0",
+  "    sleep $(( $(cat $S/pending) * 60 ))",
+  '    [ -f $S/pending ] && { note "Not confirmed in time."; restore; };;',
+  "  status)",
+  '    if [ -f $S/restoring ]; then echo "Putting the old settings back."',
+  '    elif [ -f $S/pending ]; then echo "New settings are waiting for a confirm ($(cat $S/pending) minutes from power-on). Keep them: potato-safe confirm"',
+  '    else echo "No timer is running."; [ ! -f $S/last ] || cat $S/last; fi;;',
+  '  *) echo "Use: potato-safe confirm | restore | status"; exit 2;;',
+  "esac"
+].join("\n");
+const SAFE_INIT = [
+  "#!/bin/sh /etc/rc.common",
+  "# runs the potato-safe timer after a boot, if a change is waiting for a confirm",
+  "START=15",
+  "USE_PROCD=1",
+  "start_service() {",
+  "  [ -f /etc/potato-safe/pending ] || [ -f /etc/potato-safe/restoring ] || return 0",
+  "  procd_open_instance",
+  "  procd_set_param command /usr/sbin/potato-safe timer",
+  "  procd_close_instance",
+  "}"
+].join("\n");
+const ROUTER_MINUTES = 10, AP_MINUTES = 20;
+
 /* ---------- shared script pieces ---------- */
-function header(lines, title, a){
+/* role "router": the timer is always on. role "ap" (and switches): off for the first setup on a bench, on after that. */
+function header(lines, title, a, role){
+  const first = role !== "router";
   lines.push("#!/bin/sh",
-    `# ${title}`,
+    `# ${oneLine(title)}`,
     `# Generated ${new Date().toISOString().replace("T"," ").slice(0,16)} UTC by Potato Tornado Home Network Planner v${PT_VERSION}.`,
     "# Contains Wi-Fi passwords" + (a.usesProton ? " and a VPN private key" : "") + ": delete it from /tmp and your Downloads when you're done.",
     "#",
     "#   sh SCRIPT --dry-run   shows what would change (saved to /tmp/netplan-dryrun.txt), applies nothing",
     "#   sh SCRIPT             installs packages if needed, applies everything, then reboots",
     "#",
+    first ? `# After the reboot, run: potato-safe confirm   within ${AP_MINUTES} minutes, or the old settings come back by themselves.`
+          : `# After the reboot, run: potato-safe confirm   within ${ROUTER_MINUTES} minutes, or the old settings come back by themselves.`,
+    ...(first ? ["# The very first run on a device has no timer, because you still have to move it to its place."] : []),
+    "#   --timer=MINUTES       wait longer or shorter for the confirm",
+    "#   --no-timer            don't go back by itself (potato-safe restore still works)",
+    "#",
     "# Running it again rebuilds the same config, so edit the plan and re-run instead of editing by hand.",
     "",
-    'DRY=0; [ "$1" = "--dry-run" ] && DRY=1',
+    "DRY=0; TIMER=",
+    'for arg in "$@"; do',
+    '  case "$arg" in',
+    "    --dry-run) DRY=1;;",
+    "    --no-timer) TIMER=0;;",
+    "    --timer=*)",
+    "      TIMER=${arg#--timer=}",
+    '      case "$TIMER" in ""|*[!0-9]*|0*|?????*) echo "ERROR: $arg: use whole minutes, for example --timer=30. Nothing was changed." >&2; exit 2;; esac;;',
+    '    *) echo "ERROR: unknown option: $arg. Use --dry-run, --timer=MINUTES or --no-timer. Nothing was changed." >&2; exit 2;;',
+    "  esac",
+    "done",
     "# Keep going if the SSH session drops (e.g. you're connected over this router's Wi-Fi, which restarts mid-run).",
     "# Progress is also written to /tmp/netplan-setup.log.",
     "LOG=/tmp/netplan-setup.log; : > \"$LOG\"",
@@ -479,27 +664,40 @@ function header(lines, title, a){
     'NEW=/tmp/netplan-state.new; : > "$NEW"',
     'say() { echo ">>> $*"; echo ">>> $*" >> "$LOG"; }',
     'track() { echo "$1 $2" >> "$NEW"; }',
-    'die() { echo "ERROR: $*" >&2; echo "ERROR: $*" >> "$LOG"; for c in $CFGS; do [ -f "/etc/config/$c" ] && uci -q revert "$c"; done; exit 1; }',
+    "# a timer from an earlier, unconfirmed run must not fire while this one is working",
+    "safe_timer() { [ \"$DRY\" = 1 ] || [ ! -x /etc/init.d/potato-safe ] || /etc/init.d/potato-safe \"$1\" >/dev/null 2>&1; }",
+    'die() { echo "ERROR: $*" >&2; echo "ERROR: $*" >> "$LOG"; for c in $CFGS; do [ -f "/etc/config/$c" ] && uci -q revert "$c"; done; safe_timer start; exit 1; }',
+    first ? `[ -n "$TIMER" ] || { [ -f "$STATE" ] && TIMER=${AP_MINUTES} || TIMER=0; }` : `[ -n "$TIMER" ] || TIMER=${ROUTER_MINUTES}`,
+    '[ ! -f /etc/potato-safe/restoring ] || { echo "ERROR: the old settings are being put back. Wait for the reboot, then try again." >&2; exit 1; }',
+    "safe_timer stop",
     "");
 }
 
 function wifiBlock(L, spec, a, netNameFor, ch2, ch5, w2, w5, radiosOn){
   const P = s => L.push(s);
+  if (!radiosOn){
+    // the router's own Wi-Fi is off in the plan: switch off whatever radios there are, including none
+    P('say "Wi-Fi off (set in the plan)"');
+    P(String.raw`for r in $(uci -X show wireless 2>/dev/null | sed -n "s/^wireless\.\([^.=]*\)=wifi-device$/\1/p"); do uci set "wireless.$r.disabled=1"; done`);
+    P(String.raw`for s in $(uci -X show wireless 2>/dev/null | sed -n "s/^wireless\.\([^.=]*\)=wifi-iface$/\1/p"); do uci delete "wireless.$s"; done`);
+    P("");
+    return;
+  }
   P('say "Wi-Fi"');
-  P(String.raw`for s in $(uci -X show wireless | sed -n "s/^wireless\.\([^.=]*\)=wifi-iface$/\1/p"); do uci delete "wireless.$s"; done`);
+  P(String.raw`for s in $(uci -X show wireless 2>/dev/null | sed -n "s/^wireless\.\([^.=]*\)=wifi-iface$/\1/p"); do uci delete "wireless.$s"; done`);
   P('R2=""; R5=""');
-  P(String.raw`for r in $(uci -X show wireless | sed -n "s/^wireless\.\([^.=]*\)=wifi-device$/\1/p"); do`);
+  P(String.raw`for r in $(uci -X show wireless 2>/dev/null | sed -n "s/^wireless\.\([^.=]*\)=wifi-device$/\1/p"); do`);
   P('  case "$(uci -q get "wireless.$r.band")" in 2g) R2="$r";; 5g) R5="$r";; esac');
   P("done");
-  P('[ -n "$R2" ] && [ -n "$R5" ] || die "could not find a 2.4 GHz and a 5 GHz radio"');
+  P('[ -n "$R2" ] && [ -n "$R5" ] || die "could not find a 2.4 GHz and a 5 GHz radio. If this router has no Wi-Fi, turn off the router\'s own Wi-Fi in the plan (General)"');
   P(`uci set wireless.$R2.country=${q(spec.country)}`);
   P(`uci set wireless.$R2.channel=${q(ch2)}`);
   P(`uci set wireless.$R2.htmode=${q(w2)}`);
-  P(`uci set wireless.$R2.disabled=${q(radiosOn ? "0" : "1")}`);
+  P(`uci set wireless.$R2.disabled='0'`);
   P(`uci set wireless.$R5.country=${q(spec.country)}`);
   P(`uci set wireless.$R5.channel=${q(ch5)}`);
   P(`uci set wireless.$R5.htmode=${q(w5)}`);
-  P(`uci set wireless.$R5.disabled=${q(radiosOn ? "0" : "1")}`);
+  P(`uci set wireless.$R5.disabled='0'`);
   for (const v of spec.vlans){
     if (!v.ssid) continue;
     const bands = v.bands === "both" ? ["2g","5g"] : [v.bands];
@@ -541,7 +739,7 @@ function meshIface(L, spec, v, netName){
   S("network", netName);
 }
 
-function finish(L, what){
+function finish(L, addr, what){
   L.push('if [ "$DRY" = 1 ]; then',
     '  for c in $CFGS; do [ -f "/etc/config/$c" ] && uci changes "$c"; done > /tmp/netplan-dryrun.txt 2>&1',
     '  for c in $CFGS; do [ -f "/etc/config/$c" ] && uci -q revert "$c"; done',
@@ -549,17 +747,34 @@ function finish(L, what){
     '  say "Dry run done. Nothing was applied. Proposed changes: /tmp/netplan-dryrun.txt ($(wc -l < /tmp/netplan-dryrun.txt) lines)"',
     "  exit 0",
     "fi",
+    "",
+    "# ---- keep a copy of the current settings, and go back to it unless the new ones are confirmed ----",
+    'say "Saving the current settings"',
+    "cat > /usr/sbin/potato-safe <<'POTATO_SAFE_END'", SAFE_TOOL, "POTATO_SAFE_END",
+    "cat > /etc/init.d/potato-safe <<'POTATO_SAFE_END'", SAFE_INIT, "POTATO_SAFE_END",
+    "chmod 755 /usr/sbin/potato-safe /etc/init.d/potato-safe && /etc/init.d/potato-safe enable",
+    "# a firmware upgrade keeps only listed files; without this one, later runs can't clean up after this one",
+    'grep -qxF "$STATE" /etc/sysupgrade.conf 2>/dev/null || { [ -z "$(tail -c1 /etc/sysupgrade.conf 2>/dev/null)" ] || echo >> /etc/sysupgrade.conf; echo "$STATE" >> /etc/sysupgrade.conf; }',
+    '/usr/sbin/potato-safe save "$TIMER" || die "could not save the current settings (is the flash full? check: df -h /overlay). Nothing was changed."',
+    "",
     'for c in $CFGS; do [ -f "/etc/config/$c" ] && uci commit "$c"; done',
     'mv "$NEW" "$STATE"');
   if (what) L.push(what);
-  L.push(`say "Applied. Rebooting in 5 seconds (about 2 minutes to come back)."`, "sync", "sleep 5", "reboot", "");
+  L.push('say "Applied. Rebooting in 5 seconds (about 2 minutes to come back)."',
+    'if [ "$TIMER" -gt 0 ]; then',
+    `  say "Then you have $TIMER minutes. Check that everything works and keep it with: ssh root@${addr} potato-safe confirm"`,
+    '  say "If you don\'t, or can\'t get in, it puts the old settings back and reboots by itself."',
+    "else",
+    `  say "No timer this time. To go back to the old settings by hand: ssh root@${addr} potato-safe restore"`,
+    "fi",
+    "sync", "sleep 5", "reboot", "");
 }
 
 /* ---------- router script ---------- */
 function genRouter(spec, a){
   const L = []; const P = s => L.push(s);
   const V = spec.vlans;
-  header(L, `Router setup for ${spec.hostname} (${a.rInfo.name}, OpenWrt 25.12)`, a);
+  header(L, `Router setup for ${spec.hostname} (${a.rInfo.name}, OpenWrt 25.12)`, a, "router");
   const portNames = spec.ports.map(p => p.name);
   const dnsTargetFor = v => spec.benchMode ? [gw(spec, v)] : a.piholes;
 
@@ -568,15 +783,12 @@ function genRouter(spec, a){
   if (a.rInfo.board) P(`[ "$BOARD" = ${q(a.rInfo.board)} ] || echo "WARNING: this is $BOARD; the plan says ${a.rInfo.board}"`);
   P(`for p in ${portNames.join(" ")}; do [ -e "/sys/class/net/$p" ] || die "port $p not found (list ports with: ls /sys/class/net)"; done`);
   P("");
-  P('say "Saving a backup of the current settings to /tmp/before-netplan.tar.gz (copy it off the router)"');
-  P('sysupgrade -b /tmp/before-netplan.tar.gz >/dev/null 2>&1 || echo "WARNING: backup failed"');
-  P("");
   P("# ---- packages ----");
   P('if [ "$DRY" = 0 ]; then');
   P('  say "Installing packages (needs internet on the WAN port)"');
   P('  apk update || die "apk update failed. Is the WAN port connected to a working internet connection?"');
   if (a.usesProton) P('  apk add kmod-wireguard wireguard-tools luci-proto-wireguard pbr luci-app-pbr || die "package install failed"');
-  P('  if ! apk info -e wpad-mbedtls >/dev/null 2>&1; then');
+  P('  if uci -q show wireless | grep -q "=wifi-device" && ! apk info -e wpad-mbedtls >/dev/null 2>&1; then');
   P('    say "Replacing wpad-basic with full wpad (needed for 802.11k/v roaming)"');
   P('    apk del wpad-basic-mbedtls >/dev/null 2>&1');
   P('    apk add wpad-mbedtls || { echo "WARNING: full wpad failed, putting wpad-basic back"; apk add wpad-basic-mbedtls; }');
@@ -608,7 +820,7 @@ function genRouter(spec, a){
   if (spec.disableIPv6) P(`uci set "network.$BR.ipv6"='0'`);
   P("while uci -q delete network.@bridge-vlan[0]; do :; done");
   for (const v of V){
-    P(`# VLAN ${v.id} ${v.name}: ${v.label}`);
+    P(`# VLAN ${v.id} ${v.name}: ${oneLine(v.label)}`);
     P("uci add network bridge-vlan >/dev/null");
     P("uci set network.@bridge-vlan[-1].device='br-lan'");
     P(`uci set network.@bridge-vlan[-1].vlan=${q(v.id)}`);
@@ -782,6 +994,23 @@ function genRouter(spec, a){
     if (r.port){ o.proto = r.proto === "both" ? "tcp udp" : r.proto; o.dest_port = r.port; }
     rule(r.name, o);
   }
+  if (a.forwards.length){
+    P('say "Port forwards"');
+    // the script never touches forwards made by hand; say so, because a leftover copy would win over the plan
+    P(String.raw`HAND=$(uci -X show firewall | sed -n "s/^firewall\.\([^.=]*\)=redirect$/\1/p" | grep -vc "^gen_")`);
+    P('[ "$HAND" = 0 ] || say "NOTE: kept $HAND port forward(s) made by hand in LuCI. If one is in the plan too, delete the hand-made one (Network > Firewall > Port Forwards)."');
+    a.forwards.forEach((x, i) => {
+      const s = `gen_pf_${i + 1}`;
+      P(`uci set firewall.${s}=redirect; uci set firewall.${s}.name=${q(x.f.name)}`);
+      P(`uci set firewall.${s}.target='DNAT'; uci set firewall.${s}.family='ipv4'`);
+      P(`uci set firewall.${s}.src='wan'; uci set firewall.${s}.dest=${q(x.t.vlan.name)}`);
+      P(`uci set firewall.${s}.proto=${q(protoUci(x.f.proto))}; uci set firewall.${s}.src_dport=${q(x.t.out.text)}`);
+      P(`uci set firewall.${s}.dest_ip=${q(x.t.addr)}; uci set firewall.${s}.dest_port=${q(x.t.inside.text)}`);
+      if (x.from) P(`uci set firewall.${s}.src_ip=${q(x.from)}`);
+      // your public address also works from inside, for the networks that may reach the device anyway
+      for (const z of [x.t.vlan, ...V.filter(v => v !== x.t.vlan && v.reach.includes(x.t.vlan.name))]) P(`uci add_list firewall.${s}.reflection_zone=${q(z.name)}`);
+    });
+  }
   P("");
 
   // ---- pbr ----
@@ -799,6 +1028,13 @@ function genRouter(spec, a){
       P(`  uci set pbr.gen_bypass_${i + 1}=policy; uci set pbr.gen_bypass_${i + 1}.name=${q("Bypass Proton " + b)}`);
       P(`  uci set pbr.gen_bypass_${i + 1}.src_addr=${q(b)}; uci set pbr.gen_bypass_${i + 1}.interface='wan'`);
     });
+    // answers to a forwarded connection have to leave the way it came in, not through the tunnel
+    a.forwards.forEach((x, i) => {
+      if (!x.vpn) return;
+      const s = `gen_pf_${i + 1}`;
+      P(`  uci set pbr.${s}=policy; uci set pbr.${s}.name=${q("Port forward " + (i + 1) + " answers")}; uci set pbr.${s}.interface='wan'`);
+      P(`  uci set pbr.${s}.src_addr=${q(x.t.addr)}; uci set pbr.${s}.src_port=${q(x.t.inside.text)}; uci set pbr.${s}.proto=${q(protoUci(x.f.proto))}`);
+    });
     for (const v of V.filter(v => v.internet === "proton")){
       P(`  uci set pbr.gen_vpn_${v.name}=policy; uci set pbr.gen_vpn_${v.name}.name=${q(v.name + " via Proton")}`);
       P(`  uci set pbr.gen_vpn_${v.name}.src_addr=${q(`${spec.prefix}.${v.id}.0/24`)}; uci set pbr.gen_vpn_${v.name}.interface='proton'`);
@@ -810,7 +1046,8 @@ function genRouter(spec, a){
     P("");
   }
 
-  finish(L);
+  const lanV2 = a.byName.lan;
+  finish(L, lanV2 ? gw(spec, lanV2) : "ROUTER");
   return L.join("\n");
 }
 
@@ -820,13 +1057,12 @@ function genAPMesh(spec, a, ap){
   const v = a.byId[ap.meshVlan];
   const myIp = ip(spec, v.id, ap.host);
   const dI = deviceInfo(ap, "ap");
-  header(L, `Access point setup for ${ap.name} (${dI.name}, OpenWrt 25.12) -> ${myIp} over a WIRELESS MESH uplink`, { usesProton: false });
+  header(L, `Access point setup for ${ap.name} (${dI.name}, OpenWrt 25.12) -> ${myIp} over a WIRELESS MESH uplink`, { usesProton: false }, "ap");
   P(`# Mesh mode: this AP carries only ${v.name} (VLAN ${v.id}). Its Ethernet port is left out of the bridge,`);
   P("# so leaving a cable plugged in can't create a loop. Switch it to wired in the planner once the cable is run.");
   P("");
   P('BOARD=$(cat /tmp/sysinfo/board_name 2>/dev/null)');
   if (dI.board) P(`[ "$BOARD" = ${q(dI.board)} ] || echo "WARNING: this is $BOARD; the plan says ${dI.board}"`);
-  P('sysupgrade -b /tmp/before-netplan.tar.gz >/dev/null 2>&1 || echo "WARNING: backup failed"');
   P('if [ "$DRY" = 0 ] && ping -c1 -W3 9.9.9.9 >/dev/null 2>&1 && ! apk info -e wpad-mbedtls >/dev/null 2>&1; then');
   P('  say "Replacing wpad-basic with full wpad (needed for an encrypted mesh)"');
   P('  apk update && apk del wpad-basic-mbedtls >/dev/null 2>&1 && { apk add wpad-mbedtls || apk add wpad-basic-mbedtls; }');
@@ -872,7 +1108,7 @@ function genAPMesh(spec, a, ap){
   P('say "Wi-Fi: mesh uplink to the router"');
   meshIface(L, spec, v, "lan");
   P("");
-  finish(L, [
+  finish(L, myIp, [
     "for s in dnsmasq odhcpd firewall; do /etc/init.d/$s disable 2>/dev/null; done",
     `say "After the reboot this AP is reachable at ${myIp}, over the mesh only."`
   ].join("\n"));
@@ -887,14 +1123,12 @@ function genAP(spec, a, ap){
   const wifiV = spec.vlans.filter(v => v.ssid && v.id !== mg.id);
   const netName = v => `v${v.id}`;
   const dI = deviceInfo(ap, "ap");
-  header(L, `Access point setup for ${ap.name} (${dI.name}, OpenWrt 25.12) -> ${myIp}`, { usesProton: false });
+  header(L, `Access point setup for ${ap.name} (${dI.name}, OpenWrt 25.12) -> ${myIp}`, { usesProton: false }, "ap");
   P("# ---- sanity checks ----");
   P('BOARD=$(cat /tmp/sysinfo/board_name 2>/dev/null)');
   if (dI.board) P(`[ "$BOARD" = ${q(dI.board)} ] || echo "WARNING: this is $BOARD; the plan says ${dI.board}"`);
   P(`[ -e /sys/class/net/${ap.port} ] || die "port ${ap.port} not found (list ports with: ls /sys/class/net)"`);
   P("");
-  P('say "Saving a backup to /tmp/before-netplan.tar.gz"');
-  P('sysupgrade -b /tmp/before-netplan.tar.gz >/dev/null 2>&1 || echo "WARNING: backup failed"');
   P("");
   P("# ---- packages (only if this AP can reach the internet) ----");
   P('if [ "$DRY" = 0 ] && ping -c1 -W3 9.9.9.9 >/dev/null 2>&1 && ! apk info -e wpad-mbedtls >/dev/null 2>&1; then');
@@ -959,7 +1193,7 @@ function genAP(spec, a, ap){
   P("uci -q delete dhcp.lan.ra; uci -q delete dhcp.lan.dhcpv6");
   P("");
   wifiBlock(L, spec, a, v => netName(v), ap.ch2, ap.ch5, spec.routerRadio.w2, spec.routerRadio.w5, true);
-  finish(L, [
+  finish(L, myIp, [
     "# a dumb AP does not need these; they would only get in the way",
     "for s in dnsmasq odhcpd firewall; do /etc/init.d/$s disable 2>/dev/null; done"
   ].join("\n"));
@@ -1004,12 +1238,11 @@ function genSwitchOpenWrt(spec, a, sw){
   const myIp = ip(spec, mg.id, sw.host);
   const dI = deviceInfo(sw, "switch");
   const ports = (sw.ports || []).filter(p => p.mode !== "unused");
-  header(L, `Switch setup for ${sw.name} (${dI.name}, OpenWrt 25.12) -> ${myIp}`, { usesProton: false });
+  header(L, `Switch setup for ${sw.name} (${dI.name}, OpenWrt 25.12) -> ${myIp}`, { usesProton: false }, "ap");
   P("# ---- sanity checks ----");
   P('BOARD=$(cat /tmp/sysinfo/board_name 2>/dev/null)');
   if (dI.board) P(`[ "$BOARD" = ${q(dI.board)} ] || echo "WARNING: this is $BOARD; the plan says ${dI.board}"`);
   P(`for p in ${ports.map(p => p.name).join(" ")}; do [ -e "/sys/class/net/$p" ] || die "port $p not found (list ports with: ls /sys/class/net)"; done`);
-  P('sysupgrade -b /tmp/before-netplan.tar.gz >/dev/null 2>&1 || echo "WARNING: backup failed"');
   P('if [ -f "$STATE" ]; then');
   P('  while read -r cfg sec; do [ -n "$sec" ] && uci -q delete "$cfg.$sec"; done < "$STATE"');
   P("fi");
@@ -1056,7 +1289,7 @@ function genSwitchOpenWrt(spec, a, sw){
   P(String.raw`for r in $(uci -X show wireless 2>/dev/null | sed -n "s/^wireless\.\([^.=]*\)=wifi-device$/\1/p"); do uci set "wireless.$r.disabled=1"; done`);
   P("");
   P('CFGS="system network wireless dhcp"');
-  finish(L, [
+  finish(L, myIp, [
     "for s in dnsmasq odhcpd firewall; do /etc/init.d/$s disable 2>/dev/null; done",
     `say "After the reboot this switch is at ${myIp}."`
   ].join("\n"));
@@ -1075,20 +1308,40 @@ function genSummary(spec, a){
   return rows;
 }
 
+const ABC = "abcdefghijklmnopqrstuvwxyz";
+/* writes lettered steps; each step is one line or an array of lines */
+function steps(P, list){ list.filter(Boolean).forEach((st, i) => [].concat(st).forEach((l, k) => P((k ? "      " : `   ${ABC[i]}. `) + l))); }
+const keepStep = (addr, mins, test) => [`${test} Then keep the new settings, within ${mins} minutes of the reboot:`, `  ssh root@${addr} potato-safe confirm`, "If you don't, the old settings come back by themselves and it reboots. Nothing is lost: fix the plan and run it again."];
+/* how to get OpenWrt onto an AP: the preset's own steps, or general ones */
+function flashSteps(spec, a, dev, role, port){
+  const d = deviceInfo(dev, role), p = presetById(d.board), mg = a.mgmt;
+  if (d.source === "read") return [`OpenWrt is already on it (${d.name}, read from the device).` + (/^25\.12/.test((dev.read || {}).release || "") ? "" : " These scripts are written for OpenWrt 25.12: upgrade it first if it runs something older.")];
+  if (p && p.flash) return p.flash({ port, netName: mg ? mg.name : "management", pool: mg ? `.${mg.poolStart}–.${mg.poolEnd}` : "its pool" });
+  return [[`Put OpenWrt 25.12 on it, if it isn't there yet. Every model is different: find yours at ${p ? p.wiki : "https://openwrt.org/toh/start"}`,
+    "and follow the install steps on its own page. Use the exact model and hardware version from the label; the wrong image can brick it."]];
+}
+
 function genRunbook(spec, a){
   const L = []; const P = s => L.push(s);
   const mg = a.mgmt, lan = a.byName.lan;
+  const rP = presetById(a.rInfo.board), rName = rP ? rP.short : a.rInfo.source === "custom" ? "the router" : a.rInfo.name;
+  const RName = rName[0].toUpperCase() + rName.slice(1);
+  const wanPort = a.rInfo.wan ? `WAN port (${a.rInfo.wan})` : "WAN port";
   const accessAdmin = spec.ports.filter(p => p.mode === "access" && a.byId[p.vlan] && a.byId[p.vlan].admin).map(p => `${p.name} (VLAN ${p.vlan})`);
   const mgmtUntagged = spec.ports.filter(p => p.mode !== "unused" && p.vlan === (mg && mg.id)).map(p => p.name);
   const trunks = spec.ports.filter(p => p.mode === "trunk").map(p => `${p.name} (untagged ${p.vlan})`);
   const lanGw = lan ? gw(spec, lan) : "the router";
+  const mgmtPort = mgmtUntagged.length ? mgmtUntagged.join(" or ") : "a router port whose untagged VLAN is " + (mg && mg.id);
   P("HOME NETWORK BUILD RUNBOOK");
-  P(`Generated ${new Date().toLocaleString()} · router ${spec.hostname} · domain ${spec.domain} · mode: ${spec.benchMode ? "BENCH (router is DNS)" : "LIVE (Pi-holes are DNS)"}`);
+  P(`Generated ${new Date().toLocaleString()} · router ${spec.hostname} (${a.rInfo.name}) · domain ${spec.domain} · mode: ${spec.benchMode ? "BENCH (router is DNS)" : "LIVE (Pi-holes are DNS)"}`);
   P("");
   P("0. BEFORE YOU START");
   P("   - Keep the exported spec and these scripts in your password manager or an encrypted folder. They hold the Wi-Fi passwords" + (a.usesProton ? " and the VPN key." : "."));
   P("   - Don't open the .sh files in Notepad and save them. Windows line endings break them. Read them in a browser or VS Code.");
   P("   - Windows has ssh and scp built in (PowerShell or Command Prompt). Use scp -O: the router has no SFTP server.");
+  P("   - Safe apply: after a script reboots a device, you confirm the new settings with potato-safe confirm. If you don't, or you're");
+  P(`     locked out, just wait: the old settings come back by themselves (router ${ROUTER_MINUTES} minutes, APs and switches ${AP_MINUTES}). The time starts again`);
+  P("     at every power-on. Need longer? Add --timer=30 when you run the script.");
   if (a.usesProton){
     P("   - VPN config for the router. Any WireGuard provider works; for Proton VPN: account.protonvpn.com > Downloads > WireGuard configuration > Platform: Router.");
     P("     Turn NetShield off (the Pi-holes do the filtering), pick a server, Create, and paste the text into the VPN box.");
@@ -1097,79 +1350,71 @@ function genRunbook(spec, a){
   P("   - MAC addresses for reservations: your current router's device list, `ip link` on Linux, `getmac /v` on Windows.");
   P("     Use the MAC of the port that will connect (a server's wired port, not its Wi-Fi card).");
   P("");
-  P("1. ROUTER (bench: Flint 2 WAN port -> a LAN port on your current router, your PC -> any Flint 2 LAN port)");
-  P("   a. ssh root@192.168.1.1   then run: passwd   (first login has no password; set one, save it in the manager)");
-  P("   b. From the folder with the script:  scp -O router-setup.sh root@192.168.1.1:/tmp/");
-  P('   c. Dry run:  ssh root@192.168.1.1 "sh /tmp/router-setup.sh --dry-run; cat /tmp/netplan-dryrun.txt"');
-  P('   d. Apply:    ssh root@192.168.1.1 "sh /tmp/router-setup.sh"   (installs packages, applies, reboots ~2 min)');
-  P(`   e. Move your PC's cable to ${accessAdmin.join(" or ") || "an admin access port"}. Renew its address (ipconfig /release then ipconfig /renew).`);
-  P(`   f. Open http://${lanGw}  (LuCI). Check Network > Interfaces: every VLAN is up.`);
-  if (a.usesProton){
-    P("      Status > WireGuard: the proton peer shows a handshake within the last 2 minutes.");
-    P("      Services > Policy Routing: status running, policies listed.");
-  }
-  P("   g. System > Backup / Flash Firmware > Generate archive. Save it off the router.");
-  P("   If you get locked out: unplug, plug back in, and press reset a few times while the LED blinks during boot (failsafe,");
-  P("   192.168.1.1, no password), or hold reset ~10 s for a factory reset and start at step 1.");
+  P(`1. ROUTER (bench: ${rName}'s ${wanPort} -> a LAN port on your current router, your PC -> any of its LAN ports)`);
+  steps(P, [
+    a.rInfo.source === "read" ? null : [`It must run OpenWrt 25.12 itself, not the maker's firmware. If it doesn't yet: ${rP ? rP.wiki : "find your exact model at https://openwrt.org/toh/start and follow its install steps"}`],
+    "ssh root@192.168.1.1   then run: passwd   (first login has no password; set one, save it in the manager)",
+    "From the folder with the script:  scp -O router-setup.sh root@192.168.1.1:/tmp/",
+    'Dry run:  ssh root@192.168.1.1 "sh /tmp/router-setup.sh --dry-run; cat /tmp/netplan-dryrun.txt"',
+    'Apply:    ssh root@192.168.1.1 "sh /tmp/router-setup.sh"   (installs packages, applies, reboots ~2 min)',
+    `Move your PC's cable to ${accessAdmin.join(" or ") || "an admin access port"}. Renew its address (ipconfig /release then ipconfig /renew).`,
+    [`Open http://${lanGw}  (LuCI). Check Network > Interfaces: every VLAN is up.`].concat(a.usesProton ? ["Status > WireGuard: the proton peer shows a handshake within the last 2 minutes.", "Services > Policy Routing: status running, policies listed."] : []),
+    keepStep(lanGw, ROUTER_MINUTES, "All good?"),
+    "System > Backup / Flash Firmware > Generate archive. Save it off the router."
+  ]);
+  P(`   Locked out? Wait ${ROUTER_MINUTES + 3} minutes: the old settings come back (on a new router that is 192.168.1.1). Only if that doesn't help: unplug,`);
+  P("   plug back in, and press reset a few times while the LED blinks during boot (failsafe, 192.168.1.1, no password), or hold");
+  P("   reset ~10 s for a factory reset and start at step 1.");
   P("");
   for (const ap of spec.aps.filter(x => x.enabled && isMesh(x))){
     const mv = a.byId[ap.meshVlan];
     const wiredIp = mg ? ip(spec, mg.id, ap.host) : "?";
     const meshIp = mv ? ip(spec, mv.id, ap.host) : "?";
-    P(`2. ACCESS POINT ${ap.name}  (temporary WIRELESS MESH uplink -> ${meshIp}, carries ${mv ? mv.name : "?"} only)`);
+    P(`2. ACCESS POINT ${ap.name} (${deviceInfo(ap, "ap").name})  (temporary WIRELESS MESH uplink -> ${meshIp}, carries ${mv ? mv.name : "?"} only)`);
     P("   Encrypted mesh needs the full wpad package, which the AP can only download while it's cabled to the router.");
     P("   So it is set up on the bench with a cable first, then switched to mesh and moved.");
-    P(`   a. Flash OpenWrt exactly as for a wired AP: Zyxel firmware, plug into ${mgmtUntagged.join(" or ") || "the management port"}, Current Image num = 1, upload the factory image.`);
-    P("   b. Fresh OpenWrt sits at 192.168.1.1 and hands out addresses: unplug it from the router, connect it straight to a computer with an Ethernet port.");
-    P(`   c. ssh root@192.168.1.1, run passwd. Then scp -O ${ap.name}-prep-wired.sh root@192.168.1.1:/tmp/ and run it`);
-    P(`      (sh /tmp/${ap.name}-prep-wired.sh). It reboots as ${wiredIp}.`);
-    P(`   d. Plug it into ${trunks.length ? trunks.join(" or ") : "a trunk port"}. From your PC on the primary VLAN: scp -O ${ap.name}-prep-wired.sh root@${wiredIp}:/tmp/`);
-    P("      and run it again. Now it has internet, so it installs full wpad.");
-    P("   e. Make sure the router has been re-run with this plan (it adds the router's end of the mesh).");
-    P(`   f. scp -O ${ap.name}-setup.sh root@${wiredIp}:/tmp/  then  ssh root@${wiredIp} "sh /tmp/${ap.name}-setup.sh"`);
-    P(`      It reboots onto the mesh at ${meshIp}. Its Ethernet port is now out of the bridge, so a cable left in can't cause a loop.`);
-    P("   g. Unplug, move it to its spot and power it with the adapter. Best spot: about halfway between the router and the dead zone,");
-    P("      not inside the dead zone. Router and AP share the router's 5 GHz channel.");
-    P(`   h. Check: LuCI on the router > Network > Wireless shows the mesh with one peer. ssh root@${meshIp} works. Join the SSID.`);
+    steps(P, [
+      ...flashSteps(spec, a, ap, "ap", mgmtPort),
+      "Fresh OpenWrt sits at 192.168.1.1 and hands out addresses: unplug it from the router, connect it straight to a computer with an Ethernet port.",
+      [`ssh root@192.168.1.1, run passwd. Then scp -O ${ap.name}-prep-wired.sh root@192.168.1.1:/tmp/ and run it`, `(sh /tmp/${ap.name}-prep-wired.sh). It reboots as ${wiredIp}. This first run has no timer, so there is nothing to confirm.`],
+      [`Plug it into ${trunks.length ? trunks.join(" or ") : "a trunk port"}. From your PC on the primary VLAN: scp -O ${ap.name}-prep-wired.sh root@${wiredIp}:/tmp/`, "and run it again. Now it has internet, so it installs full wpad. After the reboot:", `  ssh root@${wiredIp} potato-safe confirm`],
+      "Make sure the router has been re-run and confirmed with this plan (it adds the router's end of the mesh).",
+      [`scp -O ${ap.name}-setup.sh root@${wiredIp}:/tmp/  then  ssh root@${wiredIp} "sh /tmp/${ap.name}-setup.sh"`, `It reboots onto the mesh at ${meshIp}. Its Ethernet port is now out of the bridge, so a cable left in can't cause a loop.`],
+      ["Check while it's still next to the router: LuCI on the router > Network > Wireless shows the mesh with one peer. Join the SSID. Then:", `  ssh root@${meshIp} potato-safe confirm`, `If the mesh doesn't come up, wait ${AP_MINUTES} minutes: it goes back to the cable at ${wiredIp}.`],
+      ["Unplug, move it to its spot and power it with the adapter. Best spot: about halfway between the router and the dead zone,", "not inside the dead zone. Router and AP share the router's 5 GHz channel."]
+    ]);
     P("   When the cable is in: set this AP's uplink to Wired, regenerate, copy its setup script to the AP over the mesh and run it.");
-    P("   It reboots expecting the cable; plug it into its trunk port. Then re-run the router script, which removes the mesh.");
+    P(`   It reboots expecting the cable; plug it into its trunk port and confirm it at ${wiredIp}. Then re-run the router script, which removes the mesh.`);
     P("");
   }
   for (const ap of spec.aps.filter(x => x.enabled && !isMesh(x))){
     const apIp = mg ? ip(spec, mg.id, ap.host) : "?";
-    P(`2. ACCESS POINT ${ap.name}  ->  ${apIp}`);
-    P(`   a. Still on Zyxel firmware: plug it into ${mgmtUntagged.length ? mgmtUntagged.join(" or ") : "a router port whose untagged VLAN is " + (mg && mg.id)} and power it.`);
-    P(`      It gets an address from the ${mg ? mg.name : "management"} pool (.${mg ? mg.poolStart : ""}–.${mg ? mg.poolEnd : ""}). Find it in LuCI > Status > Overview > Active DHCP Leases`);
-    P("      and open it from your PC (the primary VLAN can reach management).");
-    P("   b. Log in (admin / password on the label), cancel the wizard. Check Current Image num = 1: Maintenance > Diagnostics >");
-    P("      Collect Now > Download, extract it and search for \"Current Image\" (debug/diag_zysh_system/diag_zysh_system.dbg).");
-    P("      If it isn't 1, flash the same Zyxel firmware once and check again. Then Maintenance > File Manager > Firmware Package:");
-    P("      upload the factory image for the NWA50AX Pro from the OpenWrt firmware selector, renamed to something short such as");
-    P("      openwrt.bin (long names fail with \"errno -25000\"). The upload page never finishes; give it 10 minutes.");
-    P("   c. Fresh OpenWrt sits at 192.168.1.1 and hands out addresses, so unplug it from the router.");
-    P("      Connect it straight to a computer with an Ethernet port (set to Automatic).");
-    P("   d. ssh root@192.168.1.1, run passwd. Then:");
-    P(`      scp -O ${ap.name}-setup.sh root@192.168.1.1:/tmp/`);
-    P(`      ssh root@192.168.1.1 "sh /tmp/${ap.name}-setup.sh --dry-run; cat /tmp/netplan-dryrun.txt"`);
-    P(`      ssh root@192.168.1.1 "sh /tmp/${ap.name}-setup.sh"     (reboots as ${apIp})`);
-    P(`   e. Plug it into its trunk port${trunks.length ? ": " + trunks.join(" or ") : ""}. From your PC on the primary VLAN, copy the script`);
-    P(`      again (scp -O ${ap.name}-setup.sh root@${apIp}:/tmp/) and run it once more. Now it has internet, so it`);
-    P("      installs full wpad and turns on 802.11k/v.");
-    P("   f. Join each SSID with a phone and check you get the right subnet.");
+    P(`2. ACCESS POINT ${ap.name} (${deviceInfo(ap, "ap").name})  ->  ${apIp}`);
+    steps(P, [
+      ...flashSteps(spec, a, ap, "ap", mgmtPort),
+      ["Fresh OpenWrt sits at 192.168.1.1 and hands out addresses, so unplug it from the router.", "Connect it straight to a computer with an Ethernet port (set to Automatic)."],
+      ["ssh root@192.168.1.1, run passwd. Then:", `scp -O ${ap.name}-setup.sh root@192.168.1.1:/tmp/`, `ssh root@192.168.1.1 "sh /tmp/${ap.name}-setup.sh --dry-run; cat /tmp/netplan-dryrun.txt"`, `ssh root@192.168.1.1 "sh /tmp/${ap.name}-setup.sh"     (reboots as ${apIp}; the first run has no timer, nothing to confirm)`],
+      [`Plug it into its trunk port${trunks.length ? ": " + trunks.join(" or ") : ""}. From your PC on the primary VLAN, copy the script`, `again (scp -O ${ap.name}-setup.sh root@${apIp}:/tmp/) and run it once more. Now it has internet, so it`, "installs full wpad and turns on 802.11k/v."],
+      keepStep(apIp, AP_MINUTES, "Join each SSID with a phone and check you get the right subnet.")
+    ]);
     P("");
   }
   for (const sw of (spec.switches || []).filter(isManaged)){
     const swIp = mg ? ip(spec, mg.id, sw.host) : "?";
     const feed = sw.link && sw.link.to ? portCarries(spec, sw.link.to, sw.link.port) : null;
+    const plug = `Plug its uplink port (${sw.uplinkPort || "?"}) into ${feed ? feed.via : "its trunk port"}. Check: ping ${swIp} from your PC.`;
     P(`2. SWITCH ${sw.name}  ->  ${swIp}`);
-    if (sw.type === "managed-web"){
-      P(`   a. Open the switch's own web page (its label or manual has the default address) from a PC plugged straight into it.`);
-      P(`   b. Follow ${sw.name}-vlan-table.txt: management address first, then the VLAN table, then PVIDs, then Save.`);
-    } else {
-      P(`   a. Flash OpenWrt, then connect a PC straight to it: ssh root@192.168.1.1, run passwd.`);
-      P(`   b. scp -O ${sw.name}-setup.sh root@192.168.1.1:/tmp/  then dry run and apply it like an AP script. It reboots as ${swIp}.`);
-    }
-    P(`   c. Plug its uplink port (${sw.uplinkPort || "?"}) into ${feed ? feed.via : "its trunk port"}. Check: ping ${swIp} from your PC.`);
+    if (sw.type === "managed-web") steps(P, [
+      "Open the switch's own web page (its label or manual has the default address) from a PC plugged straight into it.",
+      `Follow ${sw.name}-vlan-table.txt: management address first, then the VLAN table, then PVIDs, then Save.`,
+      plug
+    ]);
+    else steps(P, [
+      ...flashSteps(spec, a, sw, "switch", mgmtPort),
+      "Connect a PC straight to it: ssh root@192.168.1.1, run passwd.",
+      `scp -O ${sw.name}-setup.sh root@192.168.1.1:/tmp/  then dry run and apply it like an AP script. It reboots as ${swIp}. The first run has no timer.`,
+      plug
+    ]);
     P("");
   }
   for (const sw of (spec.switches || []).filter(x => !isManaged(x))){
@@ -1197,20 +1442,28 @@ function genRunbook(spec, a){
   P("      - Bookmarks and password manager: update or add the new addresses. The Address plan tab has a CSV with every");
   P(`        name, IP, hostname (name.${spec.domain}) and URL.`);
   P("   c. Before the swap, screenshot your current router's port forwards and any other custom settings: bridge mode turns them off,");
-  P("      and anything still needed has to be recreated on the router.");
-  P("   d. The swap: Flint 2 WAN -> your modem. If your ISP box is a modem/router combo, turn on its Bridge (passthrough) mode;");
-  P("      check its manual for which Ethernet port stays active. Then reboot the Flint 2. LuCI > Network > Interfaces > wan must show");
-  P("      a public address. 192.168.x or 10.x means the ISP box is still routing; 100.64–100.127 means CGNAT.");
+  P("      and so does the new router unless they are in the plan. Add the ones you still need under Port forwards in the planner.");
+  P(`   d. The swap: ${rName}'s ${wanPort} -> your modem. If your ISP box is a modem/router combo, turn on its Bridge (passthrough) mode;`);
+  P(`      check its manual for which Ethernet port stays active. Then reboot ${rName}. LuCI > Network > Interfaces > wan must show`);
+  P("      a public address. 192.168.x or 10.x means the ISP box is still routing; 100.64–100.127 means CGNAT (port forwards can't work).");
   P("   e. Move the server cables to their router ports. Check each Pi-hole answers on its new address");
   P(`      (nslookup example.com <pihole>) BEFORE the next step.`);
   P("   f. Only now: here, uncheck Bench mode, regenerate, and re-run the AP then router scripts. Clients then get the Pi-holes.");
+  P("      Each one waits for its own potato-safe confirm after the reboot.");
   P("      Turning bench mode off before the Pi-holes are on the new network leaves every device without DNS.");
   P("   g. Join devices to the new SSIDs.");
+  if (a.forwards.length){
+    P("   h. Port forwards in this plan. Test each one from outside, for example with a phone on mobile data:");
+    for (const x of a.forwards) P(`      - ${x.f.name}: ${PROTO_TEXT[x.f.proto]} ${x.t.out.text} -> ${x.t.addr}:${x.t.inside.text}${x.t.lease ? ` (${x.t.lease.name})` : ""}${x.from ? `, only from ${x.from}` : ""}`);
+    P("      Turn off the ones you stop using: untick them in the planner and re-run the router script.");
+  }
   P("");
   P("4. AFTER");
   P("   - Turn transmit power down to medium (2.4 GHz lower than 5 GHz) in LuCI > Network > Wireless, on each radio.");
   P("   - Generate a fresh config backup on the router and each AP; keep the last few off-box.");
   P("   - Monthly: check for updates. Upgrade OpenWrt with owut / Attended Sysupgrade. Don't run apk upgrade on everything.");
+  P("     An upgrade keeps your settings but drops potato-safe and its saved copy; the next script run puts it back.");
+  P("   - Something broke a day later? ssh in and run: potato-safe restore   (goes back to the settings from before the last script run).");
   P("   - LuCI changes to anything this tool manages get overwritten the next time you re-run a script. Change the plan here.");
   return L.join("\n");
 }
@@ -1234,4 +1487,98 @@ function generateAll(spec){
   return out;
 }
 
-if (typeof module !== "undefined") module.exports = { defaultSpec, generateAll, analyze, parseProton, parseBoard, PRESETS, deviceInfo, portCarries, SWITCH_TYPES, PT_VERSION, WIFI, WIFI_ROAM, WIFI_AP };
+/* ---------- what changed between two plans ----------
+   Which devices to run again comes from comparing the real scripts, not from guessing by field. Secrets are never shown. */
+const COMPARE = {
+  top: { hostname: "Router hostname", prefix: "Address prefix", domain: "Local domain", country: "Wi-Fi country", zonename: "Time zone", tz: "Time zone rule", wanDns: "Router's upstream DNS", piholes: "Pi-hole addresses",
+    benchMode: "Bench mode", disableIPv6: "IPv6 off", ntpServer: "Router serves time", piholeLookups: "Pi-holes may ask the router for local names", adminFrom: "Router admin also from", mgmtVlan: "AP management VLAN", mobilityDomain: "802.11r mobility domain", meshId: "Mesh ID", meshKey: "Mesh password" },
+  field: { id: "VLAN ID", name: "name", label: "description", internet: "internet", dns: "DNS handed out", blockDns: "block outside DNS", admin: "can open router admin", reach: "can reach", dhcp: "DHCP", poolStart: "pool start", poolEnd: "pool end", lease: "lease time",
+    ssid: "Wi-Fi name", psk: "Wi-Fi password", sec: "Wi-Fi security", bands: "Wi-Fi bands", wifiOn: "Wi-Fi", isolate: "client isolation", roaming: "fast roaming", mode: "mode", vlan: "VLAN", host: "host number", mac: "MAC address", model: "model", read: "ports read from the device",
+    customLan: "LAN ports", customWan: "WAN port", port: "port", uplink: "uplink", meshVlan: "mesh carries", mgmtTagged: "management tagged", ch2: "2.4 GHz channel", ch5: "5 GHz channel", w2: "2.4 GHz width", w5: "5 GHz width", enabled: "turned on", on: "turned on", link: "plugged into", type: "type", uplinkPort: "uplink port",
+    src: "from", dest: "to", destIp: "destination IP", proto: "protocol", to: "device", ip: "address", toPort: "inside port", from: "only from", conf: "WireGuard config", bypass: "devices that skip the VPN" },
+  quiet: new Set(["psk", "meshKey", "conf", "mac", "read", "meshId", "mobilityDomain"]),   // say that it changed, not to what
+  words: { wan: "direct", proton: "through VPN", none: "none", pihole: "Pi-holes", both: "both", "2g": "2.4 GHz", "5g": "5 GHz" }
+};
+function compareValue(k, v){
+  if (v === true) return "on"; if (v === false) return "off";
+  if (v == null || v === "" || (Array.isArray(v) && !v.length)) return "blank";
+  if (k === "link") return !v.to ? "not set" : isWifiLink(v.to) ? wifiLabel(v.to) : v.to + (v.port ? " " + v.port : "");
+  if (k === "proto") return PROTO_TEXT[v] || String(v);
+  if (k === "internet" || k === "dns" || k === "bands") return COMPARE.words[v] || String(v);
+  return Array.isArray(v) ? v.join(", ") : typeof v === "object" ? "changed" : String(v);
+}
+const withoutNotes = t => t.split("\n").filter(l => !/^\s*(#|$)/.test(l) && !/^Generated /.test(l)).join("\n");   // comments and dates don't change a device
+function comparePlans(before, after){
+  const same = (x, y) => JSON.stringify(x == null ? "" : x) === JSON.stringify(y == null ? "" : y);
+  const changes = [];
+  const say = (area, text) => changes.push({ area, text });
+  const fields = (area, x, y, skip) => {
+    for (const k of new Set([...Object.keys(x), ...Object.keys(y)])){
+      if ((skip || []).includes(k) || !COMPARE.field[k] || same(x[k], y[k])) continue;
+      say(area, COMPARE.quiet.has(k) ? `${COMPARE.field[k]} changed` : `${COMPARE.field[k]}: ${compareValue(k, x[k])} → ${compareValue(k, y[k])}`);
+    }
+  };
+  const lists = (x, y, key, other, title, skip) => {
+    x = x || []; y = y || [];
+    const left = y.slice(), gone = [];
+    const take = f => { const i = left.findIndex(f); return i < 0 ? null : left.splice(i, 1)[0]; };
+    const pairs = [];
+    for (const p of x){ const m = take(r => key(r) === key(p)); if (m) pairs.push([p, m]); else gone.push(p); }
+    for (const p of gone){ const o = other && other(p); const m = o ? take(r => other(r) === o) : null; if (m) pairs.push([p, m]); else say(title(p), "removed"); }
+    for (const [p, m] of pairs){
+      fields(title(m), p, m, skip);
+      if (Array.isArray(p.ports) && Array.isArray(m.ports)) lists(p.ports, m.ports, r => r.name, null, r => `${title(m)}, port ${r.name}`);
+    }
+    for (const m of left) say(title(m), "added");
+  };
+  for (const [k, lab] of Object.entries(COMPARE.top)) if (!same(before[k], after[k])) say("General", COMPARE.quiet.has(k) ? `${lab} changed` : `${lab}: ${compareValue(k, before[k])} → ${compareValue(k, after[k])}`);
+  fields("Router", before.router || {}, after.router || {});
+  fields("Router's own Wi-Fi", before.routerRadio || {}, after.routerRadio || {});
+  lists(before.vlans, after.vlans, v => v.id, v => v.name, v => `VLAN ${v.id} (${v.name})`);
+  lists(before.ports, after.ports, p => p.name, null, p => `Router port ${p.name}`);
+  lists(before.aps, after.aps, x => x.name, x => String(x.host), x => `AP ${x.name}`);
+  lists(before.switches, after.switches, x => x.name, x => x.host ? String(x.host) : "", x => `Switch ${x.name}`);
+  lists(before.leases, after.leases, x => x.name, x => normMac(x.mac), x => `Reservation ${x.name}`);
+  fields("VPN", before.proton || {}, after.proton || {});
+  lists(before.forwards, after.forwards, x => x.name, x => `${x.proto}${x.port}`, x => `Port forward ${x.name}`);
+  lists(before.rules, after.rules, x => x.name, x => `${x.src}${x.dest}${x.destIp}${x.port}`, x => `Rule ${x.name}`);
+  if (!same(before.others, after.others)) say("Other devices", "changed (map only)");
+  if (!same(before.map, after.map)) say("Network map", "layout, notes or planned lines changed (map only)");
+
+  /* Can an AP or switch still be reached when only it, or only the router, has changed? If not, they have to change together. */
+  const way = (sp, d) => {
+    if (isMesh(d)) return ["mesh", sp.prefix, d.meshVlan, sp.meshId, sp.meshKey, sp.routerRadio.ch5].join("|");
+    const feed = d.link && d.link.to ? portCarries(sp, d.link.to, d.link.port) : null;
+    return ["wired", sp.prefix, sp.mgmtVlan, !!d.mgmtTagged, feed ? feed.vlan : ""].join("|");
+  };
+  const infra = sp => [...sp.aps.filter(x => x.enabled), ...(sp.switches || []).filter(isManaged)];
+  const together = infra(after).some(d => { const o = infra(before).find(x => x.name === d.name); return o && way(before, o) !== way(after, d); });
+  const res = { changes, rerun: [], note: "", together };
+  const A = generateAll(before), B = generateAll(after);
+  if (B.analysis.errors.length){ res.note = "Fix the errors above first. Then this tab can tell which devices to run again."; return res; }
+  if (A.analysis.errors.length){ res.note = "The plan you're comparing with has errors, so it never had scripts. Run every device's script."; return res; }
+  const files = o => new Map(o.files.map(f => [f.name, withoutNotes(f.text)]));
+  const fa = files(A), fb = files(B);
+  const hostOf = (sp, file) => { const d = [...sp.aps, ...(sp.switches || [])].find(x => file.startsWith(x.name + "-")); return d ? { name: d.name, host: d.host } : null; };
+  const goneFiles = [...fa.keys()].filter(f => !fb.has(f));
+  for (const [f, text] of fb){
+    if (fa.get(f) === text || /-prep-wired\.sh$/.test(f)) continue;
+    const dev = f === "router-setup.sh" ? { name: "router" } : hostOf(after, f);
+    const table = /-vlan-table\.txt$/.test(f);
+    let how = table ? "Update it in the switch's own web page" : "Run it again";
+    if (!fa.has(f)){
+      const old = goneFiles.map(g => hostOf(before, g)).find(o => o && dev && o.host === dev.host && o.name !== dev.name);
+      how = old ? `Renamed from ${old.name}: ${table ? "update it in the switch's own web page" : "run it on the same device"}` : table ? "New: set it up in the switch's own web page" : "New: follow its steps in the runbook";
+    }
+    res.rerun.push({ device: dev ? dev.name : f, file: f, how });
+  }
+  const now = new Set([...after.aps.filter(x => x.enabled), ...(after.switches || [])].map(x => String(x.host)));
+  for (const g of goneFiles){
+    const o = hostOf(before, g);
+    if (o && !/-prep-wired\.sh$/.test(g) && !now.has(String(o.host)) && !res.rerun.some(r => r.device === o.name)) res.rerun.push({ device: o.name, file: "", how: "No longer in the plan: unplug it, or reset it before you reuse it" });
+  }
+  res.rerun.sort((x, y) => (x.device === "router") - (y.device === "router"));   // APs and switches first, the router last
+  return res;
+}
+
+if (typeof module !== "undefined") module.exports = { defaultSpec, generateAll, analyze, parseProton, parseBoard, PRESETS, deviceInfo, portCarries, SWITCH_TYPES, PT_VERSION, WIFI, WIFI_ROAM, WIFI_AP, parsePorts, forwardTarget, comparePlans, SAFE_TOOL, SAFE_INIT };

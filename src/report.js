@@ -68,6 +68,7 @@ function reportScan(){
   for (const o of spec.others.items) secrets.push(["a device name", o.name]);
   for (const a of spec.aps) secrets.push(["an AP name", a.name]);
   for (const s of spec.switches) secrets.push(["a switch name", s.name]);
+  for (const f of spec.forwards){ secrets.push(["a port forward's name", f.name]); if (f.from) secrets.push(["an address", f.from]); }
   const pr = parseProton(spec.proton.conf || "");
   if (pr.ok){ secrets.push(["your VPN key", pr.privateKey], ["your VPN endpoint", pr.endpointHost]); }
   const low = n.toLowerCase();

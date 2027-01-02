@@ -27,8 +27,11 @@
     <li><a href="#guide-leases">DHCP reservations</a></li>
     <li><a href="#guide-others">Other devices</a></li>
     <li><a href="#guide-vpn">VPN at the router</a></li>
+    <li><a href="#guide-forwards">Port forwards</a></li>
     <li><a href="#guide-rules">Extra allow rules</a></li>
     <li><a href="#guide-outputs">Checks, scripts and dry runs</a></li>
+    <li><a href="#guide-safe">Safe apply: confirm or go back</a></li>
+    <li><a href="#guide-changed">What changed</a></li>
     <li><a href="#guide-runbook">The runbook</a></li>
     <li><a href="#guide-cutover">Cutover day and bench mode</a></li>
     <li><a href="#guide-saving">Saving your plan</a></li>
@@ -78,8 +81,8 @@
     <li><b>General, VLANs, ports.</b> Name things, choose your networks and what each router port carries.</li>
     <li><b>Checks.</b> Fix every error at the bottom of the page. Read the warnings.</li>
     <li><b>Download.</b> Save the runbook and each script. Export the plan file so you can change it later.</li>
-    <li><b>Dry run, then apply.</b> Follow the runbook. Every script has a <code>--dry-run</code> mode that shows the changes without making them.</li>
-    <li><b>Change it later</b> by editing the plan, downloading the scripts again and re-running them. Running a script again rebuilds the same config, so you never need to edit settings by hand.</li>
+    <li><b>Dry run, apply, confirm.</b> Follow the runbook. Every script has a <code>--dry-run</code> mode that shows the changes without making them. After the reboot, <a href="#guide-safe">confirm</a> the new settings, or the device goes back to the old ones.</li>
+    <li><b>Change it later</b> by importing and editing the plan. The <a href="#guide-changed">What changed</a> tab lists which devices to run again. Running a script again rebuilds the same config, so you never need to edit settings by hand.</li>
   </ol>
 </section>
 
@@ -301,6 +304,24 @@
   <p><b>Devices that skip the VPN</b> lists single addresses that go out directly, for apps that refuse to work over a VPN.</p>
 </section>
 
+<section class="card" id="guide-forwards" tabindex="-1">
+  <h2>Port forwards</h2>
+  <p>Normally nothing on the internet can start a connection into your network. A port forward makes one exception: traffic to one port on your public address goes to one device.</p>
+  <ol>
+    <li>Give the device an address in DHCP reservations, with its MAC, so it always stays at the same address.</li>
+    <li>Press <b>+ Port forward</b>, pick the device, and type the port and protocol from the app's manual.</li>
+    <li>If the service only needs to work for one place, such as an office with a fixed address, fill in <b>Only from</b>.</li>
+    <li>Run the router script again. Then test from outside, for example with a phone on mobile data.</li>
+  </ol>
+  <p><b>Think twice first.</b> Every forward is a service strangers can poke at all day. Keep it updated, give it a strong password, and turn the forward off when you stop using it. Never forward SSH, Remote Desktop or file sharing to everyone: the checks warn about these. To reach your own things, a VPN such as Tailscale or WireGuard, or a tunnel, is safer.</p>
+  <ul>
+    <li><b>From inside your network</b>, your public address works too, for the device's own network and every network that may reach it.</li>
+    <li><b>On a VPN network</b>, the planner adds a routing rule so answers from that port go out directly. Everything else on the device stays in the VPN.</li>
+    <li><b>Forwards made by hand in LuCI</b> are left alone, and they come first. Delete the hand-made one when you move it into the plan.</li>
+    <li><b>IPv4 only.</b> If your provider puts you behind CGNAT (the router's WAN address starts with 100.64 to 100.127), no port forward can work. Ask for a public address, or use a tunnel.</li>
+  </ul>
+</section>
+
 <section class="card" id="guide-rules" tabindex="-1">
   <h2>Extra allow rules</h2>
   <p>Use these for small, specific holes, for example letting a server on <code>servers</code> reach one camera's web page on <code>cams</code>. Leave the destination IP blank for the whole VLAN, and the port blank for every port. Prefer the narrowest rule that works.</p>
@@ -312,17 +333,49 @@
   <p>Every script:</p>
   <ul>
     <li>checks the board and every port first, and stops with a message if anything doesn't match,</li>
-    <li>saves a backup of the current settings to <code>/tmp/before-netplan.tar.gz</code>,</li>
+    <li>keeps a copy of the current settings on the device and goes back to it unless you <a href="#guide-safe">confirm</a>,</li>
     <li>with <code>--dry-run</code>, writes the changes it would make to <code>/tmp/netplan-dryrun.txt</code> and applies nothing,</li>
     <li>keeps going if your SSH session drops (for example when it restarts the Wi-Fi you're connected through), and logs progress to <code>/tmp/netplan-setup.log</code>,</li>
+    <li>stops without changing anything if you mistype an option,</li>
     <li>reboots when it's done.</li>
   </ul>
   <p>Read scripts in a browser or a code editor, never by opening and saving them in Notepad: Windows line endings break them. Copy them with <code>scp -O</code>, because OpenWrt has no SFTP server.</p>
 </section>
 
+<section class="card" id="guide-safe" tabindex="-1">
+  <h2>Safe apply: confirm or go back</h2>
+  <p>A wrong port or VLAN can lock you out of a device. So every script keeps the old settings, and the device goes back to them by itself unless you say the new ones work.</p>
+  <ol>
+    <li>Run the script. The device reboots with the new settings and a timer starts: 10 minutes on the router, 20 on APs and switches.</li>
+    <li>Reconnect and check that things work: internet, Wi-Fi, the devices you care about.</li>
+    <li>Keep the new settings: <code>ssh root@ADDRESS potato-safe confirm</code>. The script prints the exact line before it reboots, and it's in the runbook.</li>
+  </ol>
+  <p>If you can't get in, do nothing. When the time is up, the old settings come back and the device reboots once more.</p>
+  <ul>
+    <li><b>First time on an AP or switch:</b> no timer, because you still have to carry it to its place. Every later run has one.</li>
+    <li><b>The time counts from power-on</b>, and starts again if you unplug the device before you confirm.</li>
+    <li><b>Longer, shorter or none:</b> add <code>--timer=30</code> or <code>--no-timer</code> when you run the script.</li>
+    <li><b>Ran a second script before confirming?</b> It still goes back to the last settings you confirmed.</li>
+    <li><b>Trouble a day later:</b> <code>potato-safe restore</code> goes back to the settings from before the last script run. <code>potato-safe status</code> shows where things stand.</li>
+  </ul>
+  <p>It covers the settings the scripts manage: system name and time, network, Wi-Fi, DHCP, firewall and VPN routing. Passwords you set with <code>passwd</code>, installed packages and everything else stay as they are. The copy holds your old Wi-Fi passwords, so only root can read it. A firmware upgrade removes it; the next script run puts it back.</p>
+</section>
+
+<section class="card" id="guide-changed" tabindex="-1">
+  <h2>What changed</h2>
+  <p>The <b>What changed</b> tab compares the plan on screen with an earlier one. It lists every difference, and which devices need their script run again. Moving a box on the map needs nothing. A new Wi-Fi password needs the router and every AP.</p>
+  <ul>
+    <li><b>Import plan</b> starts a comparison with the file you imported.</li>
+    <li><b>Compare with a plan file</b> picks another one without loading it. Use the plan you last applied.</li>
+    <li><b>Compare from here on</b> uses the plan as it is now, for example right after you've run everything.</li>
+  </ul>
+  <p>Usually you run one device, confirm it, and go on to the next. Changes to the address prefix, the management VLAN or a mesh link are different: an AP can't be reached until the router has changed too. The tab tells you when that's the case. Run the APs and switches first with <code>--timer=60</code>, then the router, and confirm them all at the end.</p>
+  <p>The planner compares two plans; it can't see what's really on your devices. Keep an exported copy each time you apply, with the date in its name. The earlier plan is only held in memory and is gone when you close the tab.</p>
+</section>
+
 <section class="card" id="guide-runbook" tabindex="-1">
   <h2>The runbook</h2>
-  <p>The runbook is written for your plan, in order: router on the bench, each AP (flashing and scripts), each switch, then cutover day and checks. Download it and keep it open while you work. If you change the plan, download it again: steps and addresses follow the plan.</p>
+  <p>The runbook is written for your plan, in order: router on the bench, each AP (installing OpenWrt and scripts), each switch, then cutover day and checks. Tested models get their own install steps; for others it points you to the model's page on openwrt.org. Download it and keep it open while you work. If you change the plan, download it again: steps and addresses follow the plan.</p>
 </section>
 
 <section class="card" id="guide-cutover" tabindex="-1">
@@ -330,10 +383,10 @@
   <p>You set everything up on a bench next to the old network first. <b>Bench mode</b> hands out the router as everyone's DNS during that time, because the Pi-holes are still on their old addresses.</p>
   <p>On cutover day, in this order:</p>
   <ol>
-    <li>Prepare the Pi-holes (Permit all origins, conditional forwarding) and screenshot your old router's port forwards.</li>
+    <li>Prepare the Pi-holes (Permit all origins, conditional forwarding) and screenshot your old router's port forwards. Add the ones you still need under <a href="#guide-forwards">Port forwards</a>.</li>
     <li>Swap: new router's WAN to the modem. If your ISP box is a modem and router in one, turn on its bridge mode.</li>
     <li>Move servers and Pi-holes to their new ports and check each Pi-hole answers on its new address.</li>
-    <li>Only then turn Bench mode off, download the scripts again and re-run them: APs first, then the router.</li>
+    <li>Only then turn Bench mode off, download the scripts again and re-run them: APs first, then the router. Confirm each one.</li>
   </ol>
   <p>Turning bench mode off before the Pi-holes are on the new network leaves every device without DNS.</p>
 </section>
@@ -363,7 +416,10 @@
 <section class="card" id="guide-troubleshooting" tabindex="-1">
   <h2>Troubleshooting</h2>
   <dl>
-    <dt>Locked out of the router after the script</dt><dd>Plug into the access port the runbook named and renew your address. Still stuck: power-cycle and press reset a few times while the LED blinks during boot (failsafe at 192.168.1.1), or hold reset about 10 seconds for a factory reset.</dd>
+    <dt>Locked out of the router after the script</dt><dd>Plug into the access port the runbook named and renew your address. Still stuck: wait. If you don't confirm, the <a href="#guide-safe">old settings come back</a> about 13 minutes after the script ran. If that doesn't help: power-cycle and press reset a few times while the LED blinks during boot (failsafe at 192.168.1.1), or hold reset about 10 seconds for a factory reset.</dd>
+    <dt>My settings went back to the old ones</dt><dd>The new ones weren't confirmed in time. Run the script again, and after the reboot run <code>potato-safe confirm</code>. Add <code>--timer=30</code> if you need longer.</dd>
+    <dt>"could not save the current settings"</dt><dd>The device's storage is probably full. Check with <code>df -h /overlay</code> and remove packages you don't need. Nothing was changed.</dd>
+    <dt>A port forward doesn't work</dt><dd>Test from outside your network, not from your own Wi-Fi. Check that the device is at the address in the plan and the service is running. Check that the router's WAN address is public, not 192.168.x, 10.x or 100.64 to 100.127. Some providers also block ports such as 25, 80 or 443.</dd>
     <dt>"apk update failed"</dt><dd>The router's WAN port needs a working internet connection while the script installs packages.</dd>
     <dt>SSH warns the host key changed</dt><dd>Normal after flashing. Clear the old key with <code>ssh-keygen -R 192.168.1.1</code>.</dd>
     <dt>Zyxel upload fails with "errno -25000"</dt><dd>Rename the firmware file to something short, such as <code>openwrt.bin</code>. The upload page never finishes; give it 10 minutes.</dd>
@@ -407,7 +463,9 @@
     <dt>DFS</dt><dd>5 GHz channels shared with radar. Usable, with a short wait at start-up.</dd>
     <dt>Mesh</dt><dd>A wireless link between the router and an AP that has no cable. Carries one network.</dd>
     <dt>OpenWrt</dt><dd>Free, open-source firmware for routers and access points.</dd>
+    <dt>CGNAT</dt><dd>When your provider shares one public address between many customers. Nothing can connect in from the internet, so port forwards don't work.</dd>
     <dt>Planned line</dt><dd>A dashed line on the map for something that isn't built yet. Ignored by scripts and checks.</dd>
+    <dt>Port forward</dt><dd>An exception that lets the internet reach one port on one device.</dd>
     <dt>PVID</dt><dd>On a managed switch, the VLAN a port gives untagged traffic.</dd>
     <dt>Roaming</dt><dd>A phone or laptop moving from one access point to another as you walk around.</dd>
     <dt>SSID</dt><dd>A Wi-Fi network's name.</dd>

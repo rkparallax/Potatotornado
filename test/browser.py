@@ -186,6 +186,45 @@ async def main():
         await pg.click("#btnUndo"); await pg.wait_for_timeout(100)
         check("import can be undone", await J("spec.leases.length") == cur)
 
+        # what changed: the import above became the starting point
+        await pg.click("#btnRedo"); await pg.wait_for_timeout(100)
+        await pg.click('[data-tab="changed"]'); await pg.wait_for_timeout(100)
+        check("import starts a comparison", "old.json" in await pg.inner_text("#tabBody") and "Nothing changed" in await pg.inner_text("#tabBody"))
+
+        # port forwards
+        check("no forwards to begin with", "No port forwards" in await pg.inner_text("#secForwards"))
+        await pg.click('[data-act="addForward"]'); await pg.wait_for_timeout(100)
+        check("a new forward needs a port", "outside port must be" in await pg.inner_text("#msgs"))
+        check("comparison waits for errors to be fixed", "Fix the errors" in await pg.inner_text("#tabBody"))
+        await pg.fill('[data-k="forwards.0.name"]', "Web server"); await pg.fill('[data-k="forwards.0.port"]', "8443"); await pg.keyboard.press("Tab"); await pg.wait_for_timeout(100)
+        check("a complete forward is ready", await pg.inner_text("#statusPill") == "Ready")
+        body = await pg.inner_text("#tabBody")
+        check("What changed lists the forward and the router only", "Port forward Web server" in body and "router-setup.sh" in body and "ap-1-setup.sh" not in body, body[:300])
+        li = await J("spec.leases.findIndex(l => l.name === spec.forwards[0].to)")
+        await pg.fill(f'[data-k="leases.{li}.name"]', "web-box"); await pg.keyboard.press("Tab"); await pg.wait_for_timeout(100)
+        check("forward follows a renamed device", await J("spec.forwards[0].to") == "web-box" and await pg.inner_text("#statusPill") == "Ready")
+        await pg.click("#btnUndo"); await pg.wait_for_timeout(100)
+        check("one undo takes back the rename in both places", await J("spec.forwards[0].to === spec.leases[%d].name && spec.forwards[0].to !== 'web-box'" % li))
+        await pg.click(f'[data-act="delLease"][data-i="{li}"]'); await pg.wait_for_timeout(100)
+        check("removing the device turns its forward off", await J("!spec.forwards[0].on && spec.forwards[0].to === ''") and "Turned off port forward" in await pg.inner_text("#toast"))
+        await pg.click("#btnUndo"); await pg.wait_for_timeout(100)
+        check("undo brings device and forward back", await J("spec.forwards[0].on && !!spec.forwards[0].to"))
+        await pg.locator("#secForwards").screenshot(path=str(OUT / "forwards.png"))
+
+        # compare with a file that isn't loaded, and from here on
+        await pg.set_input_files("#fileCompare", files=[{"name": "older.json", "mimeType": "application/json", "buffer": old.encode()}]); await pg.wait_for_timeout(200)
+        check("compare with a file leaves the plan alone", "older.json" in await pg.inner_text("#tabBody") and await J("spec.forwards.length") == 1)
+        await pg.click('[data-act="baselineHere"]'); await pg.wait_for_timeout(100)
+        check("compare from here on", "Nothing changed" in await pg.inner_text("#tabBody"))
+        sec = "correct-horse-battery"
+        await J(f"spec.vlans.find(v => v.name === 'lan').psk = '{sec}'; spec.hostname = 'new-name'; renderAll()")
+        body = await pg.inner_text("#tabBody")
+        check("password shown as changed, not in the clear", "Wi-Fi password changed" in body and sec not in body and "new-name" in body)
+        await pg.wait_for_timeout(3000)
+        await pg.locator("#secOut").screenshot(path=str(OUT / "changed.png"))
+        await J("spec.prefix = '10.44'; spec.piholes = '10.44.10.53'; renderAll()")
+        check("a new prefix says to run devices together", "--timer=60" in await pg.inner_text("#tabBody"))
+
         # looks
         await pg.locator("#secMap").scroll_into_view_if_needed(); await pg.screenshot(path=str(OUT / "map-light.png"))
         await pg.click('[data-theme-set="dark"]'); await pg.wait_for_timeout(150)
@@ -193,6 +232,8 @@ async def main():
         await pg.set_viewport_size({"width": 390, "height": 844}); await pg.wait_for_timeout(200)
         await pg.locator("#secMap").scroll_into_view_if_needed(); await pg.screenshot(path=str(OUT / "map-phone.png"))
         check("no sideways scrolling on a phone", await J("document.documentElement.scrollWidth") <= 392, str(await J("document.documentElement.scrollWidth")))
+        for sel in ("#secForwards", "#secOut"):
+            await pg.locator(sel).scroll_into_view_if_needed(); await pg.screenshot(path=str(OUT / f"{sel[1:]}-phone.png"))
         check("no page errors", not errs, "; ".join(errs[:3]))
         await b.close()
     print(f"\n{len(fails)} failed" if fails else "\nall passed")

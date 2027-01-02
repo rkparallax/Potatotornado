@@ -10,7 +10,7 @@ body:
     id: version
     attributes:
       label: Planner version
-      description: Shown next to the title, for example 0.2.0.
+      description: Shown next to the title, for example 0.3.3.
     validations:
       required: true
   - type: textarea

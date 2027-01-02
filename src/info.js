@@ -13,6 +13,7 @@ const INFO = {
   leases: { t: "DHCP reservations", g: "leases", b: "Fixed addresses for devices you want to find at the same address every time, such as a NAS or a printer." },
   vpn: { t: "VPN for the router", g: "vpn", b: "Send chosen VLANs through a WireGuard VPN at the router, with a kill switch. Optional." },
   rules: { t: "Extra allow rules", g: "rules", b: "Small holes between networks for one device or one port, beyond the Can reach boxes." },
+  forwards: { t: "Port forwards", g: "forwards", b: "Lets the internet reach one service on one of your devices. Add only what you need, and turn it off when you stop using it." },
   checks: { t: "Checks and outputs", g: "outputs", b: "Problems with the plan show here first. When there are no errors, the tabs hold the address plan, the runbook and one script or table per device." },
 
   // router
@@ -100,6 +101,14 @@ const INFO = {
   protonConf: { t: "WireGuard config", g: "vpn", b: "Paste the whole .conf file from your VPN provider. For Proton VPN choose Platform: Router and turn NetShield off. It holds a private key: treat the plan as a secret." },
   protonBypass: { t: "Devices that skip the VPN", g: "vpn", b: "Addresses on a VPN-routed VLAN that go out directly instead, for example a streaming stick whose app blocks VPNs." },
 
+  // port forwards
+  fwName: { t: "Name", g: "forwards", b: "Shows in the router's firewall page, so make it say what it's for." },
+  fwProto: { t: "Protocol", g: "forwards", b: "The app's manual says which one it needs. TCP for websites and most services, UDP for many games and WireGuard, or both." },
+  fwPort: { t: "Outside port", g: "forwards", b: "The port people on the internet connect to. One port, or a range like 21115-21119. Each one can go to only one device." },
+  fwTo: { t: "To device", g: "forwards", b: "A device from DHCP reservations. The forward follows it if you rename it or change its address. Or choose Type an address." },
+  fwToPort: { t: "Inside port", g: "forwards", b: "The port the device listens on, if it's different from the outside one. Leave it blank for the same port, and always for a range." },
+  fwFrom: { t: "Only from", g: "forwards", b: "Limit it to one address or range on the internet, such as 203.0.113.7 or 203.0.113.0/24. Blank means anyone can connect." },
+
   // rules
   ruleOn: { t: "On", g: "rules", b: "Turned-off rules stay in the plan but aren't added to the router." },
   ruleName: { t: "Rule name", g: "rules", b: "Shows in the router's firewall page, so make it say what it's for." },
@@ -127,7 +136,8 @@ const INFO = {
   // outputs
   addressPlan: { t: "Address plan", g: "outputs", b: "Every network, pool and fixed address in one table, plus a CSV for bookmarks and your password manager." },
   runbook: { t: "Runbook", g: "runbook", b: "The order to do things in, written for your plan: flashing, scripts, cutover day and checks." },
-  scripts: { t: "Scripts", g: "outputs", b: "Plain OpenWrt commands you can read first. Run with --dry-run to see the changes without applying them. Running one again rebuilds the same config." }
+  scripts: { t: "Scripts", g: "outputs", b: "Plain OpenWrt commands you can read first. Run with --dry-run to see the changes without applying them. After the reboot, confirm with potato-safe confirm, or the old settings come back by themselves." },
+  changed: { t: "What changed", g: "changed", b: "Compares this plan with an earlier one and lists which devices need their script run again. Nothing is stored: the earlier plan is forgotten when you close the tab." }
 };
 
 /* ---- bubble mechanics ---- */

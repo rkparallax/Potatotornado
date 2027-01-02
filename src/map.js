@@ -403,6 +403,7 @@ function deleteSelection(){
     if (fixed.includes(id)) continue;
     const o = objOf(id); if (!o) continue;
     const name = o.obj.name || "note box";
+    if (o.coll === "leases") dropForwards(o.obj);
     const arr = getPath(spec, o.coll); arr.splice(arr.indexOf(o.obj), 1);
     if (o.coll === "switches" || o.coll === "aps") renameEverywhere(name, "");
     forgetNode(id); did.push(name);
