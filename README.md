@@ -50,6 +50,14 @@ The exported plan file and the scripts contain your Wi-Fi passwords and any VPN 
 
 Other OpenWrt 25.12 devices work through **Read from device** or **Custom**, and show as *Not yet tested*. Ran it on another model? In the planner, press **Report a tested device**: it writes a report with hardware facts only (no Wi-Fi names, passwords, keys or addresses) and opens a [tested-device issue](../../issues/new?template=tested-device.yml) for you. Problems go in a [bug report](../../issues/new?template=bug-report.yml). Never attach a script or plan file.
 
+## Coming next
+
+Planned for upcoming versions. Nothing here is in the current release yet, and details may change.
+
+- **Widescreen mode:** a layout that uses the full width of large monitors.
+- **Revert timer options:** choose in the planner how long a device waits for your confirm before it puts the old settings back. For now, add `--timer=MINUTES` or `--no-timer` when you run a script.
+- **Less clutter:** a simpler, tidier page.
+
 ## Build from source
 
 The page is built from `src/`. With Node.js 18 or newer, no dependencies:
